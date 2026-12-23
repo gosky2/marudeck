@@ -22,6 +22,7 @@
     <input id="pw" type="password" autocomplete="current-password" required>
     <button type="submit">들어가기</button>
     <p id="loginErr" class="err" role="alert"></p>
+    <button type="button" data-lang class="link-btn"></button>
   </form>
 </main>
 
@@ -34,7 +35,7 @@
         <div class="ap-head"><b>에이전트</b><button type="button" id="wakeAll" class="wake-all" hidden title="대기가 끊긴 세션을 PM이 SendMessage로 깨움">전체 깨우기</button><button type="button" class="ap-x" aria-label="닫기">×</button></div>
         <ul id="agentsList" class="ag-list"></ul>
         <details id="agentsOff" class="ag-off" hidden><summary></summary><ul id="agentsOffList" class="ag-list"></ul></details>
-        <div class="ap-foot"><button type="button" id="logout2" class="ghost-btn">로그아웃</button></div>
+        <div class="ap-foot"><button type="button" data-lang class="ghost-btn"></button><button type="button" id="logout2" class="ghost-btn">로그아웃</button></div>
       </div>
       <div id="toolsPanel" class="agents-panel" role="dialog" aria-label="도구 목록" hidden>
         <div class="ap-head"><b>도구</b><button type="button" id="toolAdd" class="wake-all">+ 도구 추가</button><button type="button" class="ap-x" aria-label="닫기">×</button></div>
@@ -51,7 +52,7 @@
       <button type="button" data-tab="tasks" aria-pressed="false" title="세션끼리 나눈 T번호 작업">작업<span class="badge" data-task-count></span></button>
       <button type="button" data-tab="jobs" aria-pressed="false">진행</button>
     </nav>
-    <button id="logout" class="ghost-btn" type="button">로그아웃</button>
+    <button type="button" data-lang class="ghost-btn top-lang"></button><button id="logout" class="ghost-btn" type="button">로그아웃</button>
   </header>
 
   <div class="main">
@@ -221,6 +222,8 @@
     <footer class="vw-foot"><p id="toolNote" class="note" role="status"></p><span class="vw-gap"></span><button type="button" id="tlCancel">닫기</button><button type="submit" class="primary">저장</button></footer>
   </form>
 </dialog>
+<script src="en.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

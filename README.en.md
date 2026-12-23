@@ -5,7 +5,7 @@
 
 > License: [MIT](LICENSE)
 
-![map and chat](docs/images/map.png)
+![map and chat](docs/images/map.en.png)
 Made-up example data. Try it yourself: `npm ci && node test/demo.mjs en`
 
 When you run several Claude Code sessions with different jobs (PM, dev, ops, design…) on several machines, it gets hard to tell who is doing what, who handed work to whom, and where something is stuck. AI Hub collects the signals each session's Claude Code **hooks** send, shows them on one page, and lets you **send instructions** to a session from the browser, receive **to-dos** a session needs from you, and pass **files** around.
@@ -49,6 +49,6 @@ The detailed docs are in Korean, each with an English summary at the top: [insta
 
 ## Status
 
-0.1 — the first public cut of a hub one person used to run sessions across their own machines, now generalized. The web UI text is Korean only for now. There is no desktop or mobile app yet (use the browser or "add to home screen").
+0.1 — the first public cut of a hub one person used to run sessions across their own machines, now generalized. The web page is in English and Korean (it follows your browser; a button switches it). Text the hub sends to sessions, the role templates and the script that connects a machine are still in Korean. There is no desktop or mobile app yet (use the browser or "add to home screen").
 
 This is a community tool, not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.

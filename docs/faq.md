@@ -1,6 +1,6 @@
 # FAQ
 
-> **English summary** — Common questions: sessions not showing up (restart them after installing hooks, check `aihub doctor`), "asleep" sessions (wake them), Windows (Git Bash), cost (the hub itself is free; sessions use your Claude plan), multiple users (not supported yet), and the Korean-only UI.
+> **English summary** — Common questions: sessions not showing up (restart them after installing hooks, check `aihub doctor`), "asleep" sessions (wake them), Windows (Git Bash), cost (the hub itself is free; sessions use your Claude plan), multiple users (not supported yet), and the page language (English or Korean, switched by a button).
 
 **설치 중 `npm link`에서 EACCES가 나요.**
 전역 폴더에 쓸 권한이 없는 것입니다. sudo 대신 [한 줄 설치](install.md)를 쓰면 `~/.local/bin`에 넣습니다.
@@ -36,7 +36,7 @@ Claude Code는 처음 쓰는 폴더마다 믿을지 한 번 묻습니다. 그 �
 아직 비밀번호 하나를 나눠 쓰는 구조라 한 사람(또는 서로 믿는 작은 팀)용입니다. 사용자 계정·권한은 없습니다.
 
 **화면을 영어로 볼 수 있나요?**
-아직 한국어만 있습니다. 번역 기여를 환영합니다([CONTRIBUTING](../CONTRIBUTING.md)).
+네. 브라우저 언어를 따르고, 로그인 화면과 위쪽의 **English / 한국어** 단추로 바꿉니다. 허브가 세션에 보내는 글, 역할 템플릿, 컴퓨터 붙이기 안내는 아직 한국어입니다.
 
 **데스크톱·모바일 앱은요?**
 아직 없습니다. 브라우저에서 쓰고, 폰은 '홈 화면에 추가'로 앱처럼 씁니다.

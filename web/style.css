@@ -858,3 +858,7 @@ a.fpath { text-decoration: none; } a.fpath code { text-decoration: underline; te
 .ask-row #askSend { flex: none; }
 .ask-left { flex: 1 1 0; } .ask-tool { min-width: 0; flex: 0 1 auto; }
 .ask-left .link-btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+:root[lang='en'] .mv-follow::before { content: 'Follow-ups sent'; }
+.login [data-lang] { justify-self: center; margin-top: 4px; background: none; color: var(--mute); font-weight: 400; }
+.top-lang { margin-left: auto; }
+@media (max-width: 560px) { .top-lang { display: none; } }

@@ -26,7 +26,9 @@ CHECK_BASH32=1 sh test/lint-shell.sh   # docker가 있으면 macOS bash 3.2 문�
 
 ## 번역
 
-화면 글자는 지금 `web/app.js`, `web/index.html`에 한국어로 들어 있습니다. 영어 등 번역을 넣는 구조(문자열 표)를 제안하는 PR을 환영합니다.
+화면 글자의 원문은 한국어입니다. `web/app.js`에서는 `T('글')`이나 ``T`글 ${값}` ``으로 감싸고, 영어는 `web/en.js`에 같은 글을 열쇠로 적습니다. 빠뜨리면 `npm run lint`나 `npm test`가 알려 줍니다. 서버가 쓰는 정해진 글(이벤트 줄, 오류)은 `web/i18n.js`의 `EN_SERVER`에 있습니다. 사람이나 세션이 쓴 글은 번역하지 않습니다.
+
+> **English** — Page text is written in Korean and wrapped in `T()`. Add the English to `web/en.js`; lint and tests fail if it is missing.
 
 ## 역할 템플릿
 

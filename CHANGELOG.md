@@ -6,6 +6,7 @@
 - `install.sh`: one-line install and update without sudo.
 - Trash: deleted and overwritten files are kept for 30 days. "휴지통" in the files tab, `hub-file.sh trash` / `restore <n>`.
 - Questions with choices from a session to the user: `hub-todo.sh ask "…" --choices "*a|b"`. `hub-todo.sh show <n>` tells what was decided and when it was delivered.
+- The web page in English as well as Korean. It follows the browser language; a button switches it.
 - `hub-ask.sh`: a session can write to a session on another machine through the hub; the receiver sees who sent it and that it is not a user instruction.
 - Session names set with `/rename` or `--name` show up in the hub, plus one line of recent tool activity.
 - `test/demo.mjs`: a throwaway hub with made-up data. `site/`: the introduction site.

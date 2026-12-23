@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const BASE = location.pathname.replace(/[^/]*$/, ''); // '/' 또는 프록시 아래 '/ai-hub/'
 const api = (p, o) => fetch(BASE + 'api/' + p, { credentials: 'same-origin', ...o });
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const STATE_WORD = { busy: '일하는 중', idle: '쉬는 중', asleep: '대기 끊김', offline: '끊김' }; // 대기 끊김 = 세션은 있는데 허브 지시를 못 받음(깨워야 함)
+const STATE_WORD = { busy: T('일하는 중'), idle: T('쉬는 중'), asleep: T('대기 끊김'), offline: T('끊김') }; // 대기 끊김 = 세션은 있는데 허브 지시를 못 받음(깨워야 함)
 const sessions = new Map(); // key -> session
 let events = [], ws, retry = 0;
 
@@ -35,7 +35,7 @@ $('loginForm').onsubmit = async (e) => {
   e.preventDefault(); $('loginErr').textContent = '';
   const r = await api('login', { method: 'POST', body: JSON.stringify({ password: $('pw').value }) }).catch(() => null);
   if (r?.ok) { $('pw').value = ''; return boot(); }
-  $('loginErr').textContent = r ? (await r.json().catch(() => ({}))).error || '들어가지 못했습니다' : '서버에 연결되지 않습니다. 인터넷을 확인하세요.';
+  $('loginErr').textContent = r ? S((await r.json().catch(() => ({}))).error) || T('들어가지 못했습니다') : T('서버에 연결되지 않습니다. 인터넷을 확인하세요.');
 };
 $('logout').onclick = async () => { await api('logout', { method: 'POST' }); ws?.close(); showLogin(); };
 $('logout2').onclick = () => $('logout').click(); // 폰: 로그아웃은 에이전트 메뉴 안에
@@ -82,16 +82,16 @@ function wake() {
 }
 document.addEventListener('visibilitychange', wake);
 addEventListener('online', wake);
-function setLive(on) { const el = $('live'); el.classList.toggle('off', !on); el.textContent = on ? 'LIVE' : '다시 연결 중'; }
+function setLive(on) { const el = $('live'); el.classList.toggle('off', !on); el.textContent = on ? 'LIVE' : T('다시 연결 중'); }
 
 // ---- 이름 ----
 // 화면 이름: 정한 이름·RC 제목·폴더 이름(서버가 줌), 없으면 "PC 세션 1a2b". 같은 이름이 둘 이상 떠 있으면 뒤에 세션 id 앞 4자리로 구분
 const label = (s) => {
-  if (!s.name) return `[${s.machine}] 세션 · ${s.session.slice(0, 4)}`; // 이름도 폴더도 모를 때: 위치 + id 앞 4자리
+  if (!s.name) return T`[${s.machine}] 세션 · ${s.session.slice(0, 4)}`; // 이름도 폴더도 모를 때: 위치 + id 앞 4자리
   let n = 0; for (const x of sessions.values()) if (x.name === s.name && !isHidden(x.key)) n++;
-  return n > 1 ? `${s.name} · ${s.session.slice(0, 4)}` : s.name;
+  return n > 1 ? `${S(s.name)} · ${s.session.slice(0, 4)}` : S(s.name);
 };
-const ghostLabel = (n) => (/^bridge:session_/.test(n) ? `세션 …${n.slice(-4)}` : n);
+const ghostLabel = (n) => (/^bridge:session_/.test(n) ? T`세션 …${n.slice(-4)}` : n);
 function resolve(name) {
   if (!name) return null;
   for (const s of sessions.values()) if (s.name === name || s.key === name || s.session === name || s.aliases?.includes(name)) return s.key;
@@ -110,7 +110,7 @@ function isHidden(key) {
 async function hideCard(key) {
   hidden[key] = Date.now(); renderAll();
   const r = await api('session', { method: 'POST', body: JSON.stringify({ key, hide: true }) }).catch(() => null);
-  if (!r?.ok) { delete hidden[key]; renderAll(); alert('숨기지 못했습니다'); }
+  if (!r?.ok) { delete hidden[key]; renderAll(); alert(T('숨기지 못했습니다')); }
 }
 // 이름 바꾸기(✎): "[컴퓨터] 닉네임" 꼴. 먼저 화면에 바꾸고 서버가 거절하면 되돌림
 // 이름·설명 바꾸기(✎): 창에서 "[위치] 닉네임"과 "무엇을 하려고 연 세션인지" 한 줄. 먼저 화면에 바꾸고 서버가 거절하면 되돌림
@@ -120,7 +120,7 @@ function renameCard(key) {
   renameKey = key;
   $('rnName').value = s.name || `[${s.machine}] `;
   $('rnDesc').value = s.descSrc === 'manual' ? s.desc || '' : '';
-  $('rnDesc').placeholder = s.desc && s.descSrc !== 'manual' ? `지금: ${s.desc} (${s.descSrc === 'self' ? '세션이 등록' : '첫 지시'})` : '예: 영상 제작(MiniMax)';
+  $('rnDesc').placeholder = s.desc && s.descSrc !== 'manual' ? T`지금: ${s.desc} (${s.descSrc === 'self' ? T('세션이 등록') : T('첫 지시')})` : T('예: 영상 제작(MiniMax)');
   $('renameDlg').showModal(); $('rnName').focus();
 }
 $('renameForm').onsubmit = async (ev) => {
@@ -134,10 +134,10 @@ $('renameForm').onsubmit = async (ev) => {
   if (d) { s.desc = d; s.descSrc = 'manual'; } else if (old.src === 'manual') { s.desc = null; s.descSrc = null; }
   $('renameDlg').close(); chatCount = -1; renderAll();
   const r = await api('session', { method: 'POST', body: JSON.stringify(body) }).catch(() => null);
-  if (!r?.ok) { Object.assign(s, { name: old.name, desc: old.desc, descSrc: old.src }); chatCount = -1; renderAll(); alert('바꾸지 못했습니다'); }
+  if (!r?.ok) { Object.assign(s, { name: old.name, desc: old.desc, descSrc: old.src }); chatCount = -1; renderAll(); alert(T('바꾸지 못했습니다')); }
 };
 $('rnCancel').onclick = () => $('renameDlg').close();
-const nameOf = (key) => (key === 'me' ? '나' : key.startsWith('g:') ? ghostLabel(key.slice(2)) : sessions.has(key) ? label(sessions.get(key)) : key);
+const nameOf = (key) => (key === 'me' ? T('나') : key.startsWith('g:') ? ghostLabel(key.slice(2)) : sessions.has(key) ? label(sessions.get(key)) : key);
 const keyOf = (e) => `${e.machine}/${e.session}`;
 // 줄 긋는 쌍: 사용자 지시는 나→세션, send는 보낸→받는, receive는 보낸 쪽이 hook 없는(유령) 세션일 때만(아니면 send가 이미 그림)
 function pair(e) {
@@ -153,9 +153,9 @@ const first = (t) => (t || '').split('\n').find((l) => l.trim()) || '';
 // ---- 시간 ----
 const ago = (ts) => {
   const s = Math.max(0, (Date.now() - ts) / 1000);
-  return s < 45 ? '방금' : s < 3600 ? `${Math.round(s / 60)}분 전` : s < 86400 ? `${Math.round(s / 3600)}시간 전` : `${Math.round(s / 86400)}일 전`;
+  return s < 45 ? T('방금') : s < 3600 ? T`${Math.round(s / 60)}분 전` : s < 86400 ? T`${Math.round(s / 3600)}시간 전` : T`${Math.round(s / 86400)}일 전`;
 };
-const clock = (ts) => new Date(ts).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+const clock = (ts) => new Date(ts).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
 // ---- 그리기 ----
 function nodeList() {
@@ -193,7 +193,7 @@ function renderOrbit() {
   const clamp = (v) => Math.max(6, Math.min(94, +v || 50)); // 저장한 자리가 지도 밖이면 안으로(창 크기·폰↔PC가 바뀌어도)
   pos = new Map(); ['me', ...keys].forEach((k) => { const sp = savedPos[k]; pos.set(k, sp ? [clamp(sp[0]), clamp(sp[1])] : auto.get(k)); });
   const holder = $('nodes'), seen = new Set(['me']);
-  if (!holder.querySelector('.me')) holder.insertAdjacentHTML('beforeend', '<div class="me" data-k="me"><span><b>나</b><small>지시하는 사람</small></span></div>');
+  if (!holder.querySelector('.me')) holder.insertAdjacentHTML('beforeend', `<div class="me" data-k="me"><span><b>${T('나')}</b><small>${T('지시하는 사람')}</small></span></div>`);
   keys.forEach((k) => {
     seen.add(k);
     let el = holder.querySelector(`.node[data-k="${CSS.escape(k)}"]`);
@@ -203,7 +203,7 @@ function renderOrbit() {
     el.innerHTML = `<b></b><small><span class="dot ${st}"></span><span></span></small>`;
     el.querySelector('b').textContent = nameOf(k);
     if (s?.desc) { const d = document.createElement('span'); d.className = 'desc'; d.textContent = s.desc; el.querySelector('b').after(d); }
-    el.querySelector('small span:last-child').textContent = s ? `${s.machine} · ${STATE_WORD[st]}${s.model ? ' · ' + modelName(s.model) : ''}` : 'hook 없는 세션';
+    el.querySelector('small span:last-child').textContent = s ? `${s.machine} · ${STATE_WORD[st]}${s.model ? ' · ' + modelName(s.model) : ''}` : T('hook 없는 세션');
   });
   holder.querySelectorAll('.node').forEach((el) => !seen.has(el.dataset.k) && el.remove());
   $('links').setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
@@ -267,11 +267,11 @@ const STAR_END_MS = 6000; // 끝난 일의 별이 남는 시간
 const qpt = (g, t) => { const u = 1 - t; return [u * u * g.A[0] + 2 * u * t * g.M[0] + t * t * g.B[0], u * u * g.A[1] + 2 * u * t * g.M[1] + t * t * g.B[1]]; };
 // 선 종류: 나 → PM '지시', 나 → 다른 세션 '바로', PM → 세션 '맡김', 세션 → PM '보고', 세션 → 나 '할 일', 그 밖 '메시지'
 function linkKind(ka, kb) {
-  if (ka === 'me') return isPM(sessions.get(kb)) ? ['me', '지시'] : ['direct', '바로'];
-  if (kb === 'me') return ['todo-link', '할 일'];
-  if (isPM(sessions.get(ka))) return ['delegate', '맡김'];
-  if (isPM(sessions.get(kb))) return ['report', '보고'];
-  return ['msg', '메시지'];
+  if (ka === 'me') return isPM(sessions.get(kb)) ? ['me', T('지시')] : ['direct', T('바로')];
+  if (kb === 'me') return ['todo-link', T('할 일')];
+  if (isPM(sessions.get(ka))) return ['delegate', T('맡김')];
+  if (isPM(sessions.get(kb))) return ['report', T('보고')];
+  return ['msg', T('메시지')];
 }
 // 세션이 나에게 맡긴 할 일(열린 것): 세션 → 나
 const openTodosBy = () => { const m = new Map(); todoRows.filter((t) => !t.done_ts && t.from).forEach((t) => m.set(t.from, (m.get(t.from) || 0) + 1)); return m; };
@@ -292,7 +292,7 @@ function renderPending() {
   }
   clearTimeout(renderPending.t); if (soon > 0) renderPending.t = setTimeout(renderPending, soon + 200); // 끝난 별을 제때 지움
   const todos = openTodosBy();
-  for (const [k, n] of todos) if (pos.has(k)) raw.push({ a: k, b: 'me', ts: Date.now(), title: `나에게 맡긴 할 일 ${n}개`, n });
+  for (const [k, n] of todos) if (pos.has(k)) raw.push({ a: k, b: 'me', ts: Date.now(), title: T`나에게 맡긴 할 일 ${n}개`, n });
   // 메시지 하나 = 별 하나(합치지 않음). 선·알약 이름표 없이, 꼬리 달린 빛점이 보낸 카드에서 받는 카드로 날아감. 종류는 색, 자세히는 마우스를 올리면
   const old = new Map(links.map((x) => [x.key, x]));
   g.innerHTML = '';
@@ -313,11 +313,11 @@ function renderPending() {
     const k = el.dataset.k, w = waits.get(k), n = todos.get(k);
     el.classList.toggle('waiting', !!w);
     el.querySelector('.chips')?.remove();
-    if (w || n) el.insertAdjacentHTML('beforeend', `<span class="chips">${w ? `<span class="chip">응답 대기 ${Math.max(1, Math.round((Date.now() - w) / 60e3))}분</span>` : ''}${n ? `<span class="chip todo">할 일 ${n}</span>` : ''}</span>`);
+    if (w || n) el.insertAdjacentHTML('beforeend', `<span class="chips">${w ? `<span class="chip">${T`응답 대기 ${Math.max(1, Math.round((Date.now() - w) / 60e3))}분`}</span>` : ''}${n ? `<span class="chip todo">${T`할 일 ${n}`}</span>` : ''}</span>`);
     const c = cards.get(k); if (c) { c.w = el.offsetWidth; c.h = el.offsetHeight; }
   });
   const total = todoRows.filter((t) => !t.done_ts).length, me = $('nodes').querySelector('.me');
-  if (me) { me.classList.toggle('has-todo', total > 0); me.dataset.todo = total ? `할 일 ${total}` : ''; }
+  if (me) { me.classList.toggle('has-todo', total > 0); me.dataset.todo = total ? T`할 일 ${total}` : ''; }
 }
 // 매 프레임: 카드 둥둥·끌기 위치 → 선·이름표·빛 알갱이를 따라 그림(가려진 동안은 쉼)
 let lastT = 0;
@@ -456,28 +456,28 @@ addEventListener('resize', () => setView(mview)); // 창 크기가 바뀌면 이
 $('mapReset').onclick = () => { savedPos = {}; try { localStorage.removeItem('mapPos'); } catch {} setView({ s: 1, x: 0, y: 0 }); $('mapReset').hidden = true; renderOrbit(); };
 // 카드 누르면 자세히(이름·설명·상태·지금 하는 일 + 바로 보내기·이름 바꾸기·숨기기)
 // 모델: 훅이 알려 준 id(claude-opus-5-5)를 짧게, 고르기는 별칭(opus·sonnet·haiku)으로. 비용은 상대값만(₩ 많을수록 비쌈)
-const MODELS = [['opus', 'Opus', '₩₩₩', '가장 잘함'], ['sonnet', 'Sonnet', '₩₩', '보통'], ['haiku', 'Haiku', '₩', '빠르고 쌈']];
+const MODELS = [['opus', 'Opus', '₩₩₩', T('가장 잘함')], ['sonnet', 'Sonnet', '₩₩', T('보통')], ['haiku', 'Haiku', '₩', T('빠르고 쌈')]];
 const modelName = (id) => { const m = /claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/i.exec(id || ''); return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? '.' + m[3] : ''}` : (id || ''); };
 const modelAlias = (id) => MODELS.find(([a]) => String(id || '').toLowerCase().includes(a))?.[0] || '';
 function modelBlock(s) { // 허브 앱이 띄운 세션(PM)은 고르면 앱이 다시 띄움, 그 밖은 그 세션에서 /model 을 치라고 안내
   const cur = modelAlias(s.model), want = s.wantModel ? modelAlias(s.wantModel) || s.wantModel : '';
   const opts = MODELS.map(([a, n, c, d]) => `<option value="${a}"${(want || cur) === a ? ' selected' : ''}>${n} ${c} · ${d}</option>`).join('');
   const how = isPM(s)
-    ? (want ? `<small class="np-note busy">허브 앱이 ${esc(want)}(으)로 다시 띄우기를 기다리는 중(대화 이어짐) <button type="button" data-np="model-cancel" class="link-btn">취소</button></small>` : '<small class="np-note">고르면 허브 앱이 그 모델로 다시 띄움(대화 이어짐)</small>')
-    : `<small class="np-note">허브에서 바꿀 수 없는 세션: 그 세션 입력칸에 <code id="npCmd">/model ${esc(want || cur || 'sonnet')}</code> <button type="button" data-np="model-copy" class="link-btn">복사</button></small>`;
-  return `<dt>모델</dt><dd><span class="np-model">${esc(s.model ? modelName(s.model) : '모름(새 hub-hook.sh면 첫 답 뒤 보임)')}</span>
-    <select id="npModel" aria-label="모델 고르기">${cur || want ? '' : '<option value="" selected>고르기</option>'}${opts}</select>${how}</dd>`;
+    ? (want ? `<small class="np-note busy">${T`허브 앱이 ${esc(want)}(으)로 다시 띄우기를 기다리는 중(대화 이어짐)`} <button type="button" data-np="model-cancel" class="link-btn">${T('취소')}</button></small>` : `<small class="np-note">${T('고르면 허브 앱이 그 모델로 다시 띄움(대화 이어짐)')}</small>`)
+    : `<small class="np-note">${T('허브에서 바꿀 수 없는 세션: 그 세션 입력칸에')} <code id="npCmd">/model ${esc(want || cur || 'sonnet')}</code> <button type="button" data-np="model-copy" class="link-btn">${T('복사')}</button></small>`;
+  return `<dt>${T('모델')}</dt><dd><span class="np-model">${esc(s.model ? modelName(s.model) : T('모름(새 hub-hook.sh면 첫 답 뒤 보임)'))}</span>
+    <select id="npModel" aria-label="${T('모델 고르기')}">${cur || want ? '' : `<option value="" selected>${T('고르기')}</option>`}${opts}</select>${how}</dd>`;
 }
 function openCard(k) {
   const s = sessions.get(k), pop = $('nodePop'); if (!s || !pop) return;
   const L = live.get(k), c0 = center(k, lastT); if (!L && !c0) return;
   const c = L || { x: c0.x, y: c0.y, h: c0.c.h }, w = Math.min(280, mapBox.width - 16); // 그려진 자리(지도 배율·이동 반영)
-  pop.innerHTML = `<div class="np-head"><span class="dot ${s.state}"></span><b title="${esc(label(s))}">${esc(label(s))}</b><button type="button" class="np-x" aria-label="닫기">×</button></div>
+  pop.innerHTML = `<div class="np-head"><span class="dot ${s.state}"></span><b title="${esc(label(s))}">${esc(label(s))}</b><button type="button" class="np-x" aria-label="${T('닫기')}">×</button></div>
     ${s.desc ? `<p class="np-desc">${esc(s.desc)}</p>` : ''}
-    ${s.state === 'asleep' ? `<p class="np-sleep">허브 지시를 지금은 못 받아요(대기 끊김). 보내면 쌓아 두고 PM에게 깨우기를 부탁해요. <button type="button" data-np="wake" class="link-btn">지금 깨우기</button></p>` : ''}
-    <dl class="np-info"><dt>상태</dt><dd>${esc(STATE_WORD[s.state])} · ${esc(s.machine)} · ${ago(s.last)}</dd>${s.doing ? `<dt>하는 일</dt><dd>${esc(first(s.doing))}</dd>` : ''}${modelBlock(s)}</dl>
+    ${s.state === 'asleep' ? `<p class="np-sleep">${T('허브 지시를 지금은 못 받아요(대기 끊김). 보내면 쌓아 두고 PM에게 깨우기를 부탁해요.')} <button type="button" data-np="wake" class="link-btn">${T('지금 깨우기')}</button></p>` : ''}
+    <dl class="np-info"><dt>${T('상태')}</dt><dd>${esc(STATE_WORD[s.state])} · ${esc(s.machine)} · ${ago(s.last)}</dd>${s.doing ? `<dt>${T('하는 일')}</dt><dd>${esc(S(first(s.doing)))}</dd>` : ''}${modelBlock(s)}</dl>
     ${ctxBar(s, 'data-np')}${cardHtml(k)}
-    <div class="np-act"><button type="button" data-np="send" class="primary">이 세션에 보내기</button><button type="button" data-np="rename">이름·설명</button><button type="button" data-np="hide">숨기기</button><button type="button" data-np="refresh" title="카드를 정리해 같은 이름·폴더의 새 세션으로 넘기고 옛 세션은 멈춤">정리하고 새로 시작</button></div>`;
+    <div class="np-act"><button type="button" data-np="send" class="primary">${T('이 세션에 보내기')}</button><button type="button" data-np="rename">${T('이름·설명')}</button><button type="button" data-np="hide">${T('숨기기')}</button><button type="button" data-np="refresh" title="${T('카드를 정리해 같은 이름·폴더의 새 세션으로 넘기고 옛 세션은 멈춤')}">${T('정리하고 새로 시작')}</button></div>`;
   pop.style.width = w + 'px';
   pop.style.left = Math.max(8, Math.min(mapBox.width - w - 8, c.x - w / 2)) + 'px';
   pop.hidden = false; pop.dataset.k = k;
@@ -492,23 +492,23 @@ $('nodes').addEventListener('click', (ev) => {
 });
 $('nodePop').addEventListener('click', (ev) => {
   const pop = $('nodePop'), k = pop.dataset.k, b = ev.target.closest('button'); if (!b) return;
-  if (b.dataset.np === 'model-copy') { const t = $('npCmd').textContent; navigator.clipboard?.writeText(t).then(() => (b.textContent = '복사됨'), () => (b.textContent = '복사 안 됨')); return; }
+  if (b.dataset.np === 'model-copy') { const t = $('npCmd').textContent; navigator.clipboard?.writeText(t).then(() => (b.textContent = T('복사됨')), () => (b.textContent = T('복사 안 됨'))); return; }
   if (b.dataset.np === 'model-cancel') { setWantModel(k, ''); return; }
   if (b.dataset.np === 'wake') {
     b.disabled = true;
-    api('wake', { method: 'POST', body: JSON.stringify({ key: k }) }).then((r) => r.json()).then((d) => { b.textContent = wakeWord(d); }, () => { b.textContent = '못 보냄'; b.disabled = false; });
+    api('wake', { method: 'POST', body: JSON.stringify({ key: k }) }).then((r) => r.json()).then((d) => { b.textContent = wakeWord(d); }, () => { b.textContent = T('못 보냄'); b.disabled = false; });
     return;
   }
   pop.hidden = true;
   if (b.dataset.np === 'refresh') return refreshSession(k);
   if (b.dataset.np === 'send') pickTarget(k); else if (b.dataset.np === 'rename') renameCard(k); else if (b.dataset.np === 'hide') hideCard(k);
 });
-const wakeWord = (d) => d.awake ? '이미 깨어 있음' : !d.waker ? 'PM이 없어 못 깨움' : !d.targets?.length ? '방금 부탁함(10분 뒤 다시)' : `${d.waker}에게 깨우기 부탁 ${d.targets.length}개${d.pmAsleep ? (d.pmWaker ? ` · PM은 ${d.pmWaker}가 먼저 깨움` : ' · PM도 끊겼고 깨울 세션이 없음(그 PC에서 직접)') : ''}`;
+const wakeWord = (d) => d.awake ? T('이미 깨어 있음') : !d.waker ? T('PM이 없어 못 깨움') : !d.targets?.length ? T('방금 부탁함(10분 뒤 다시)') : T`${d.waker}에게 깨우기 부탁 ${d.targets.length}개${d.pmAsleep ? (d.pmWaker ? T` · PM은 ${d.pmWaker}가 먼저 깨움` : T(' · PM도 끊겼고 깨울 세션이 없음(그 PC에서 직접)')) : ''}`;
 async function wakeAll(btn) {
   btn.disabled = true;
   const d = await api('wake', { method: 'POST', body: JSON.stringify({ all: true }) }).then((r) => r.json()).catch(() => null);
-  btn.textContent = d ? (d.awake ? '깨울 세션 없음' : wakeWord(d)) : '못 보냄';
-  setTimeout(() => { btn.disabled = false; btn.textContent = '전체 깨우기'; }, 6000);
+  btn.textContent = d ? (d.awake ? T('깨울 세션 없음') : wakeWord(d)) : T('못 보냄');
+  setTimeout(() => { btn.disabled = false; btn.textContent = T('전체 깨우기'); }, 6000);
 }
 async function setWantModel(k, want) {
   const s = sessions.get(k); if (!s) return;
@@ -516,15 +516,15 @@ async function setWantModel(k, want) {
   const r = await api('model', { method: 'POST', body: JSON.stringify({ key: k, want }) }).catch(() => null);
   const d = r ? await r.json().catch(() => ({})) : {};
   if (r?.ok) { s.wantModel = d.want || null; if (!$('nodePop').hidden && $('nodePop').dataset.k === k) openCard(k); }
-  else alert(d.error || '모델을 못 바꿨습니다');
+  else alert(S(d.error) || T('모델을 못 바꿨습니다'));
 }
 $('nodePop').addEventListener('change', (ev) => { if (ev.target.id === 'npModel' && ev.target.value) setWantModel($('nodePop').dataset.k, ev.target.value); });
 document.addEventListener('pointerdown', (ev) => { const pop = $('nodePop'); if (pop && !pop.hidden && !ev.target.closest('#nodePop, .node')) pop.hidden = true; });
 
 function setTick(e) {
   const pr = pair(e);
-  const who = pr ? `${nameOf(pr[0])} → ${nameOf(pr[1])}` : e.type === 'file' || e.type === 'todo' ? e.machine : e.type === 'reply' ? `${nameOf(keyOf(e))} 답` : `${nameOf(keyOf(e))} 끝남`;
-  $('tick').textContent = `${clock(e.ts)}  ${who}${first(e.text) ? ': ' + first(e.text).replace(/\*\*|`/g, '') : ''}`;
+  const who = pr ? `${nameOf(pr[0])} → ${nameOf(pr[1])}` : e.type === 'file' || e.type === 'todo' ? S(e.machine) : e.type === 'reply' ? T`${nameOf(keyOf(e))} 답` : T`${nameOf(keyOf(e))} 끝남`;
+  $('tick').textContent = `${clock(e.ts)}  ${who}${first(e.text) ? ': ' + S(first(e.text)).replace(/\*\*|`/g, '') : ''}`;
 }
 
 // 지표: 24시간을 30분 칸 48개로 나눈 작은 꺾은선
@@ -544,12 +544,12 @@ function renderMetrics() {
   const msgs = events.filter((e) => e.ts >= today && isMsg(e)).length;
   const machines = {};
   all.forEach((s) => (machines[s.machine] = Math.max(machines[s.machine] || 0, s.last)));
-  const mList = Object.entries(machines).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([m, t]) => `<li><span>${esc(m)}</span><span>${ago(t)}</span></li>`).join('') || '<li><span>아직 없음</span></li>';
+  const mList = Object.entries(machines).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([m, t]) => `<li><span>${esc(m)}</span><span>${ago(t)}</span></li>`).join('') || `<li><span>${T('아직 없음')}</span></li>`;
   $('metrics').innerHTML = `
-    <article class="metric"><h3>접속한 세션</h3><div class="v">${on}</div>${spark(series(() => true))}</article>
-    <article class="metric"><h3>오늘 주고받은 메시지</h3><div class="v">${msgs}</div>${spark(series(isMsg))}</article>
-    <article class="metric"><h3>일하는 세션</h3><div class="v">${busy}</div>${spark(series((e) => e.type === 'prompt'))}</article>
-    <article class="metric"><h3>컴퓨터별 마지막 활동</h3><ul>${mList}</ul></article>`;
+    <article class="metric"><h3>${T('접속한 세션')}</h3><div class="v">${on}</div>${spark(series(() => true))}</article>
+    <article class="metric"><h3>${T('오늘 주고받은 메시지')}</h3><div class="v">${msgs}</div>${spark(series(isMsg))}</article>
+    <article class="metric"><h3>${T('일하는 세션')}</h3><div class="v">${busy}</div>${spark(series((e) => e.type === 'prompt'))}</article>
+    <article class="metric"><h3>${T('컴퓨터별 마지막 활동')}</h3><ul>${mList}</ul></article>`;
 }
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -557,10 +557,10 @@ function renderSessions() {
   // 24시간 넘게 조용한 끊김 세션은 맨 뒤에 흐리게
   const old = (s) => s.state === 'offline' && Date.now() - s.last > 864e5;
   const list = [...sessions.values()].filter((s) => !isHidden(s.key)).sort((a, b) => old(a) - old(b) || (a.state === 'offline') - (b.state === 'offline') || b.last - a.last);
-  $('sessionList').innerHTML = list.length ? list.map((s) => `<li data-k="${esc(s.key)}" class="${old(s) ? 'old' : ''}${isPM(s) ? ' pm' : ''}" title="눌러서 이 세션에 지시">
-      <span class="dot ${s.state}" title="${STATE_WORD[s.state]}"></span><b>${esc(label(s))}</b><span class="when">${esc(s.machine)}, ${ago(s.last)}<button type="button" class="hide-x" data-rename aria-label="${esc(label(s))} 이름 바꾸기" title="이름 바꾸기">✎</button><button type="button" class="hide-x" data-hide aria-label="${esc(label(s))} 숨기기" title="숨기기(새 활동이 오면 다시 보임)">×</button></span>
-      ${s.desc ? `<span class="desc" title="${esc(s.desc)}">${esc(s.desc)}</span>` : ''}<span class="doing">${esc(STATE_WORD[s.state])}${s.doing ? ' — ' + esc(first(s.doing)) : ''}</span></li>`).join('')
-    : '<li class="empty">아직 들어온 세션이 없습니다. aihub hook install로 훅을 넣으면 여기에 뜹니다.</li>';
+  $('sessionList').innerHTML = list.length ? list.map((s) => `<li data-k="${esc(s.key)}" class="${old(s) ? 'old' : ''}${isPM(s) ? ' pm' : ''}" title="${T('눌러서 이 세션에 지시')}">
+      <span class="dot ${s.state}" title="${STATE_WORD[s.state]}"></span><b>${esc(label(s))}</b><span class="when">${esc(s.machine)}, ${ago(s.last)}<button type="button" class="hide-x" data-rename aria-label="${T`${esc(label(s))} 이름 바꾸기`}" title="${T('이름 바꾸기')}">✎</button><button type="button" class="hide-x" data-hide aria-label="${T`${esc(label(s))} 숨기기`}" title="${T('숨기기(새 활동이 오면 다시 보임)')}">×</button></span>
+      ${s.desc ? `<span class="desc" title="${esc(s.desc)}">${esc(s.desc)}</span>` : ''}<span class="doing">${esc(STATE_WORD[s.state])}${s.doing ? ' — ' + esc(S(first(s.doing))) : ''}</span></li>`).join('')
+    : `<li class="empty">${T('아직 들어온 세션이 없습니다. aihub hook install로 훅을 넣으면 여기에 뜹니다.')}</li>`;
 }
 // ---- 대화(카톡처럼) ----
 // 내 지시(터미널에서 친 것·허브에서 보낸 것)는 오른쪽, 세션 답과 세션끼리 주고받은 말은 왼쪽
@@ -577,7 +577,7 @@ function inline(s) {
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => (isHubPath(codes[i]) ? `<a href="#" class="fpath" data-file="${codes[i]}" title="파일 서버에서 열기"><code>${codes[i]}</code></a>` : `<code>${codes[i]}</code>`));
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => (isHubPath(codes[i]) ? `<a href="#" class="fpath" data-file="${codes[i]}" title="${T('파일 서버에서 열기')}"><code>${codes[i]}</code></a>` : `<code>${codes[i]}</code>`));
 }
 // 메시지의 `프로젝트/…/x.md` 같은 코드 글자가 파일 서버 경로면 누르면 그 파일(폴더면 파일 탭의 그 폴더)로 감.
 // 파일 서버 맨 위 폴더 이름으로 판단(저장소 경로 web/app.js·/root/… 같은 건 안 걸리게)
@@ -629,7 +629,7 @@ function chatToBottom() {
 }
 function showNewBtn() {
   const b = $('newMsg'); if (!b) return;
-  b.hidden = !newWhileUp; b.textContent = `↓ 새 메시지 ${newWhileUp}`;
+  b.hidden = !newWhileUp; b.textContent = T`↓ 새 메시지 ${newWhileUp}`;
 }
 chatBoxEl().addEventListener('scroll', () => {
   const box = chatBoxEl(); if (!box.clientHeight) return; // 가려진 동안은 안 잼
@@ -673,35 +673,35 @@ function renderChat() {
   const th = threads();
   const items = list.map((e) => {
     if (e.type === 'todo')
-      return `<li class="cm sys todo-sys">${esc(nameOf(keyOf(e)))} · ${clock(e.ts)} · <a href="#" data-todo="${esc(e.to || '')}">${esc(e.text)}</a></li>`;
+      return `<li class="cm sys todo-sys">${esc(nameOf(keyOf(e)))} · ${clock(e.ts)} · <a href="#" data-todo="${esc(e.to || '')}">${esc(S(e.text))}</a></li>`;
     if (e.type === 'file') // 파일 알림은 가운데 작은 줄, 누르면 파일 칸에서 미리보기
-      return { file: true, html: `<li class="cm sys">${esc(e.machine)} · ${clock(e.ts)} · ${e.text.startsWith('파일 지움') ? esc(e.text) : `<a href="#" data-file="${esc(e.to || '')}">${esc(e.text)}</a>`}</li>` };
-    const k = keyOf(e), { body: text, atts } = splitAtt(e.type === 'prompt' ? stripSys(e.text) : e.text), pv = preview(text);
+      return { file: true, html: `<li class="cm sys">${esc(S(e.machine))} · ${clock(e.ts)} · ${e.text.startsWith('파일 지움') ? esc(S(e.text)) : `<a href="#" data-file="${esc(e.to || '')}">${esc(S(e.text))}</a>`}</li>` };
+    const k = keyOf(e), { body: text, atts } = splitAtt(e.type === 'prompt' ? stripSys(e.text) : e.type === 'ask' ? S(e.text) : e.text), pv = preview(text);
     // 답이면 원래 요청을 작게 인용(누르면 그 요청으로), 요청이면 처리 중 / ✓ 답 n
     let quote = '', status = '';
     if (e.type === 'reply' || (e.type === 'send' && e.ref)) {
       const r = e.ref ? th.shown(e.ref) : e.type === 'reply' ? th.guess(e) : null, g = !e.ref;
-      if (r && r.id !== e.id) quote = `<button type="button" class="quote${g ? ' guess' : ''}" data-jump="${r.id}" title="누르면 그 요청으로">↩ '${esc(reqQuote(r))}…'에 대한 ${e.type === 'send' && r.type === 'send' ? '보고' : '답'}${g ? ' (추정)' : ''}</button>`;
+      if (r && r.id !== e.id) quote = `<button type="button" class="quote${g ? ' guess' : ''}" data-jump="${r.id}" title="${T('누르면 그 요청으로')}">${T`↩ '${esc(reqQuote(r))}…'에 대한 ${e.type === 'send' && r.type === 'send' ? T('보고') : T('답')}`}${g ? T(' (추정)') : ''}</button>`;
     }
     if (e.type === 'prompt' || e.type === 'ask' || (e.type === 'send' && !e.ref) || (e.type === 'send' && isPM(sessions.get(k)))) { // 새 요청(내 지시·PM이 맡긴 일·처음 보내는 메시지)만 '처리 중·✓'. 보고(ref 있는 send)엔 안 붙임
       const n = th.answers.get(e.id);
-      status = n ? `<span class="st ok">✓ 답${n > 1 ? ' ' + n + '개' : ''}</span>` : Date.now() - e.ts < 3 * 3600e3 ? '<span class="st wait">처리 중…</span>' : '';
+      status = n ? `<span class="st ok">${T`✓ 답${n > 1 ? ' ' + n + T('개') : ''}`}</span>` : Date.now() - e.ts < 3 * 3600e3 ? `<span class="st wait">${T('처리 중…')}</span>` : '';
     }
-    const bb = `<div class="row"><div class="bb" data-id="${e.id}">${protoHtml(pv.text) ?? md(pv.text)}${attHtml(atts)}${pv.more ? `<button type="button" class="more" data-more>전체 보기${pv.code ? ' · 코드 있음' : ''}</button>` : ''}</div><time>${clock(e.ts)}</time></div>`;
+    const bb = `<div class="row"><div class="bb" data-id="${e.id}">${protoHtml(pv.text) ?? md(pv.text)}${attHtml(atts)}${pv.more ? `<button type="button" class="more" data-more>${T`전체 보기${pv.code ? T(' · 코드 있음') : ''}`}</button>` : ''}</div><time>${clock(e.ts)}</time></div>`;
     const pmKey = (key) => isPM(sessions.get(key));
     // 다른 에이전트와 주고받은 것: 얇은 한 줄(누르면 펼침)
     const thin = (other, word) => `<li class="cm thin" data-eid="${e.id}"><details><summary><span class="who">↔ <b>${esc(nameOf(other))}</b>${word} · ${clock(e.ts)}</span><span class="sum">${esc((protoSum(text) || first(text).replace(/^\[[^\]]*\]\s*/, '')).slice(0, 50))}</span></summary>${quote}${bb}</details></li>`;
-    if (V && fromPeer(e)) { const r = byId.get(e.ref), from = r && resolve(r.to); return thin(from || k, ' 요청에 답함'); }
+    if (V && fromPeer(e)) { const r = byId.get(e.ref), from = r && resolve(r.to); return thin(from || k, T(' 요청에 답함')); }
     if (V && (e.type === 'send' || e.type === 'receive')) {
       const pr = pair(e), out = pr[0] === V, other = out ? pr[1] : pr[0], vPM = pmKey(V);
-      return thin(other, out ? (vPM ? '에게 맡김' : pmKey(other) ? '에게 보고' : '에게 보냄') : (vPM ? '에게서 보고' : pmKey(other) ? '에게서 맡김 받음' : '에게서 받음'));
+      return thin(other, out ? (vPM ? T('에게 맡김') : pmKey(other) ? T('에게 보고') : T('에게 보냄')) : (vPM ? T('에게서 보고') : pmKey(other) ? T('에게서 맡김 받음') : T('에게서 받음')));
     }
     if (e.type === 'prompt' || e.type === 'ask') // 내 지시: PM에게 보낸 건 그냥, 다른 세션에 바로 보낸 건 '바로' 표시
-      return `<li class="cm mine${pmKey(k) ? '' : ' direct'}" data-eid="${e.id}"><span class="nm">${pmKey(k) ? '' : '<span class="tag">바로</span> '}나<i>→</i>${esc(nameOf(k))} ${status}</span>${bb}</li>`;
+      return `<li class="cm mine${pmKey(k) ? '' : ' direct'}" data-eid="${e.id}"><span class="nm">${pmKey(k) ? '' : `<span class="tag">${T('바로')}</span> `}${T('나')}<i>→</i>${esc(nameOf(k))} ${status}</span>${bb}</li>`;
     if (e.type === 'reply')
       return `<li class="cm${pmKey(k) ? ' pm-say' : ''}" data-eid="${e.id}"><span class="av${pmKey(k) ? ' pm' : ''}">${pmKey(k) ? 'PM' : esc(initial(nameOf(k)))}</span><span class="nm">${esc(nameOf(k))}</span>${quote}${bb}</li>`;
     // 세션끼리: PM이 맡긴 일 / PM에게 온 보고는 구분해서 작게
-    const [x, y] = pair(e), kind = pmKey(x) ? ['delegate', '맡김'] : pmKey(y) ? ['report', '보고'] : ['', ''];
+    const [x, y] = pair(e), kind = pmKey(x) ? ['delegate', T('맡김')] : pmKey(y) ? ['report', T('보고')] : ['', ''];
     if (kind[0]) // PM이 맡긴 일·PM에게 온 보고는 한 줄 요약으로 접어 둠(누르면 펼침)
       return `<li class="cm peer ${kind[0]} compact" data-eid="${e.id}"><details><summary><span class="tag ${kind[0]}">${kind[1]}</span> <b>${esc(nameOf(kind[0] === 'delegate' ? y : x))}</b><span class="sum">${esc((protoSum(text) || first(text).replace(/^\[[^\]]*\]\s*/, '')).slice(0, 60))}</span>${e.type === 'send' ? status : ''}<time>${clock(e.ts)}</time></summary>${quote}${bb}</details></li>`;
     return `<li class="cm peer" data-eid="${e.id}"><span class="av">${esc(initial(nameOf(x)))}</span><span class="nm">${esc(nameOf(x))}<i>→</i>${esc(nameOf(y))} ${e.type === 'send' ? status : ''}</span>${quote}${bb}</li>`;
@@ -712,10 +712,10 @@ function renderChat() {
     if (!items[i]?.file) { out.push(items[i]); continue; }
     let j = i; while (j < items.length && items[j]?.file) j++;
     const run = items.slice(i, j).map((x) => x.html);
-    out.push(run.length < 2 ? run[0] : `<li class="cm sys group"><details><summary>파일 ${run.length}개 올림</summary><ul>${run.join('')}</ul></details></li>`);
+    out.push(run.length < 2 ? run[0] : `<li class="cm sys group"><details><summary>${T`파일 ${run.length}개 올림`}</summary><ul>${run.join('')}</ul></details></li>`);
     i = j - 1;
   }
-  box.innerHTML = list.length ? out.join('') : isPM(sessions.get(V)) || !V ? '<li class="empty">PM에게 할 일을 말하면 PM이 세션들에 나눠 주고, 오간 말이 여기에 쌓입니다.</li>' : `<li class="empty">${esc(nameOf(V))}와 나눈 대화가 아직 없습니다. 아래에 쓰면 PM을 거치지 않고 바로 갑니다.</li>`;
+  box.innerHTML = list.length ? out.join('') : isPM(sessions.get(V)) || !V ? `<li class="empty">${T('PM에게 할 일을 말하면 PM이 세션들에 나눠 주고, 오간 말이 여기에 쌓입니다.')}</li>` : `<li class="empty">${T`${esc(nameOf(V))}와 나눈 대화가 아직 없습니다. 아래에 쓰면 PM을 거치지 않고 바로 갑니다.`}</li>`;
   lastChatId = list[list.length - 1]?.id ?? 0;
   // 맨 아래 근처에 있었거나(스크롤로 기억) 처음 그릴 때·내가 보낸 직후면 맨 아래로. 위로 올려 읽는 중이면 그대로 두고 '↓ 새 메시지 n'
   if (chatAtBottom || chatForceBottom || prevLast === 0) chatToBottom();
@@ -727,7 +727,7 @@ $('chatList').onclick = (ev) => {
   if (j) { // 원래 요청으로 이동 + 잠깐 강조
     const li = $('chatList').querySelector(`li[data-eid="${j.dataset.jump}"]`);
     li?.querySelector('details')?.setAttribute('open', ''); // 접힌 맡김·보고면 펼침
-    if (!li) { $('askNote').textContent = '그 요청은 대화창에 보이는 범위(최근 300개)보다 오래됐습니다'; return; }
+    if (!li) { $('askNote').textContent = T('그 요청은 대화창에 보이는 범위(최근 300개)보다 오래됐습니다'); return; }
     li.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }); li.classList.remove('flash'); void li.offsetWidth; li.classList.add('flash');
     return;
   }
@@ -764,12 +764,12 @@ function openMsg(e) {
   resetJobModal(); // 추가 요청 칸·목록은 '진행' 일 모달에서만
   const pr = pair(e), k = keyOf(e);
   mvText = e.type === 'prompt' ? stripSys(e.text) : e.text;
-  $('mvWho').textContent = e.type === 'reply' ? `${nameOf(k)}의 답` : pr ? `${nameOf(pr[0])} → ${nameOf(pr[1])}` : nameOf(k);
-  $('mvMeta').textContent = `${e.machine} · ${new Date(e.ts).toLocaleString('ko-KR')} · ${mvText.length.toLocaleString()}자`;
+  $('mvWho').textContent = e.type === 'reply' ? T`${nameOf(k)}의 답` : pr ? `${nameOf(pr[0])} → ${nameOf(pr[1])}` : nameOf(k);
+  $('mvMeta').textContent = T`${e.machine} · ${new Date(e.ts).toLocaleString(LOCALE)} · ${mvText.length.toLocaleString()}자`;
   { const sa = splitAtt(mvText); $('mvBody').innerHTML = md(sa.body) + attHtml(sa.atts); }
   $('mvBody').querySelectorAll('pre').forEach((pre) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'code-copy'; b.textContent = '복사';
-    b.onclick = async () => { const t = pre.querySelector('code').textContent; try { await navigator.clipboard.writeText(t); b.textContent = '복사됨'; } catch { prompt('코드', t); } setTimeout(() => (b.textContent = '복사'), 1500); };
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'code-copy'; b.textContent = T('복사');
+    b.onclick = async () => { const t = pre.querySelector('code').textContent; try { await navigator.clipboard.writeText(t); b.textContent = T('복사됨'); } catch { prompt(T('코드'), t); } setTimeout(() => (b.textContent = T('복사')), 1500); };
     const wrap = document.createElement('div'); wrap.className = 'code-wrap'; pre.replaceWith(wrap); wrap.append(pre, b);
   });
   $('msgView').showModal(); $('msgView').querySelector('.mv-body').scrollTop = 0;
@@ -779,7 +779,7 @@ $('msgView').addEventListener('close', resetJobModal); // 닫으면 초기화(�
 $('mvClose').onclick = () => $('msgView').close();
 $('mvBody').addEventListener('click', (ev) => { const a = ev.target.closest('[data-file]'); if (a) { $('msgView').close(); openViewer(a.dataset.file); } });
 $('msgView').onclick = (ev) => { if (ev.target === $('msgView')) $('msgView').close(); };
-$('mvCopy').onclick = async () => { try { await navigator.clipboard.writeText(mvText); $('mvCopy').textContent = '복사됨'; } catch { prompt('글', mvText); } setTimeout(() => ($('mvCopy').textContent = '글 복사'), 1500); };
+$('mvCopy').onclick = async () => { try { await navigator.clipboard.writeText(mvText); $('mvCopy').textContent = T('복사됨'); } catch { prompt(T('글'), mvText); } setTimeout(() => ($('mvCopy').textContent = T('글 복사')), 1500); };
 
 // ---- 허브에서 세션에 지시 ----
 // PM: 이름에 'PM'이 든 세션(예: "[server] PM")이 요청을 받아 나눠 줌 → 지시 받는 기본 세션. 다른 세션을 고르면 이 화면을 닫을 때까지 그쪽
@@ -796,31 +796,31 @@ function renderAskTo() {
   // 목록: 접속한 세션 + 지금 고른 세션(끊겨도 빠지지 않게 — 빠지면 브라우저가 첫 항목으로 바꿔 버림)
   const list = all.filter((s) => s.state !== 'offline' || s.key === askTo).sort((a, b) => isPM(b) - isPM(a) || a.key.localeCompare(b.key));
   $('askTo').innerHTML = list.length ? list.map((s) => `<option value="${esc(s.key)}"${s.key === askTo ? ' selected' : ''}>${isPM(s) ? 'PM · ' : ''}${esc(label(s))} · ${esc(s.machine)} · ${STATE_WORD[s.state]}</option>`).join('')
-    : '<option value="">접속한 세션이 없습니다</option>';
+    : `<option value="">${T('접속한 세션이 없습니다')}</option>`;
   // 기본은 PM에게. 다른 세션이면 보내기 단추·테두리·안내 줄로 분명히
   const t = sessions.get(askTo), pm = all.find(isPM), toPM = isPM(t);
   // 단추는 고정 문구(긴 세션 이름이 단추를 밀어내지 않게), 받는 이는 안내 줄·title로
-  $('askSend').textContent = toPM ? 'PM에게 보내기' : '보내기'; $('askSend').title = t ? `${label(t)}에게 보내기` : '';
+  $('askSend').textContent = toPM ? T('PM에게 보내기') : T('보내기'); $('askSend').title = t ? T`${label(t)}에게 보내기` : '';
   const shortName = (n) => (n.length > 18 ? n.slice(0, 17) + '…' : n);
   $('askSend').disabled = !askTo;
   $('ask').classList.toggle('direct', !!t && !toPM);
   $('askBanner').hidden = !t || toPM;
-  if (t && !toPM) $('askBanner').innerHTML = `PM을 거치지 않고 <b title="${esc(label(t))}">${esc(label(t))}</b>에게 바로 보냅니다${pm ? ' <button type="button" class="link-btn" data-back-pm>PM에게로</button>' : ' (PM 세션이 아직 없음)'}`;
-  const keysHint = innerWidth >= 560 ? ' (Enter 보내기, Shift+Enter 줄바꿈)' : ''; // 폰엔 키 안내를 뺌
-  $('askText').placeholder = toPM ? 'PM에게 할 일을 말하세요' + keysHint : t ? `${shortName(label(t))}에게 바로 지시${innerWidth >= 560 ? ' (Enter 보내기)' : ''}` : '지시할 세션이 없습니다';
+  if (t && !toPM) $('askBanner').innerHTML = `${T('PM을 거치지 않고')} <b title="${esc(label(t))}">${esc(label(t))}</b>${T`에게 바로 보냅니다${pm ? ` <button type="button" class="link-btn" data-back-pm>${T('PM에게로')}</button>` : T(' (PM 세션이 아직 없음)')}`}`;
+  const keysHint = innerWidth >= 560 ? T(' (Enter 보내기, Shift+Enter 줄바꿈)') : ''; // 폰엔 키 안내를 뺌
+  $('askText').placeholder = toPM ? T('PM에게 할 일을 말하세요') + keysHint : t ? T`${shortName(label(t))}에게 바로 지시${innerWidth >= 560 ? T(' (Enter 보내기)') : ''}` : T('지시할 세션이 없습니다');
   if (!pm) $('askOther').hidden = false; // PM이 없으면 고르는 칸을 열어 둠
   $('askPick').hidden = !pm;
   // 머리: PM 상태 + 접는 세션 목록
   const h = t || pm; // 머리 = 지금 대화하는 에이전트
   $('pmName').textContent = h ? label(h) : 'PM'; $('pmName').title = h ? label(h) : '';
-  $('pmState').textContent = h ? STATE_WORD[h.state] : '아직 안 떠 있음';
+  $('pmState').textContent = h ? STATE_WORD[h.state] : T('아직 안 떠 있음');
   $('pmDot').className = `dot ${h ? h.state : 'offline'}`;
   $('chatBackPM').hidden = !t || toPM || !pm;
-  const info = h && !toPM ? [h.desc, h.state === 'busy' && h.doing ? '하는 일: ' + first(h.doing) : '', h.model ? modelName(h.model) : '', h.machine].filter(Boolean).join(' · ') : '';
+  const info = h && !toPM ? [h.desc, h.state === 'busy' && h.doing ? T('하는 일: ') + S(first(h.doing)) : '', h.model ? modelName(h.model) : '', h.machine].filter(Boolean).join(' · ') : '';
   $('chatInfo').hidden = !info; $('chatInfo').textContent = info;
   if (chatFor !== askTo) { chatFor = askTo; chatCount = -1; renderChat(); } // 에이전트를 바꾸면 대화창도 그 에이전트 것으로
   const on = all.filter((s) => s.state !== 'offline'), busy = on.filter((s) => s.state === 'busy').length;
-  $('whoSum').textContent = `세션 ${on.length}${busy ? ` · 일하는 중 ${busy}` : ''}`;
+  $('whoSum').textContent = T`세션 ${on.length}${busy ? T` · 일하는 중 ${busy}` : ''}`;
   const ordered = agentOrder(all);
   $('whoList').innerHTML = ordered.map((s) => agentRow(s, true)).join(''); // 대화창 위 '세션 n ▾'도 같은 줄 모양
   renderAgents(ordered);
@@ -829,23 +829,23 @@ function renderAskTo() {
 // 정렬: PM 먼저 → 일하는 중 → 이름순. 끊긴 세션은 아래 접힘에 흐리게
 const agentOrder = (list) => [...list].sort((a, b) => isPM(b) - isPM(a) || (a.state === 'offline') - (b.state === 'offline') || (b.state === 'busy') - (a.state === 'busy') || label(a).localeCompare(label(b), 'ko'));
 function agentRow(s, compact) {
-  const woke = s.wokeAt && Date.now() - s.wokeAt < 10 * 60e3 && s.state !== 'asleep' ? ' · 방금 깨어남' : ''; // 깨우기 결과
+  const woke = s.wokeAt && Date.now() - s.wokeAt < 10 * 60e3 && s.state !== 'asleep' ? T(' · 방금 깨어남') : ''; // 깨우기 결과
   const doing = (s.doing ? `${STATE_WORD[s.state]} — ${first(s.doing)}` : STATE_WORD[s.state]) + woke;
   return `<li class="ag ${s.state}${isPM(s) ? ' pm' : ''}"><button type="button" data-k="${esc(s.key)}">
     <span class="dot ${s.state}"></span>
     <span class="ag-main"><b>${isPM(s) ? '<span class="ag-pm">PM</span>' : ''}${esc(label(s))}</b>${s.desc ? `<span class="ag-desc">${esc(s.desc)}</span>` : ''}${compact ? '' : `<span class="ag-doing">${esc(doing)}</span>${ctxBar(s)}`}</span>
     <span class="ag-meta">${esc(s.machine)}${s.model ? ` · ${esc(modelName(s.model))}` : ''}<br>${ago(s.last)}</span></button>
-    <div class="ag-act" hidden><button type="button" data-ag="send" class="primary">이 세션에 보내기</button><button type="button" data-ag="map">지도에서 보기</button><button type="button" data-ag="rename">이름·설명</button><button type="button" data-ag="hide">숨기기</button><button type="button" data-ag="refresh">정리하고 새로 시작</button>${s.state === 'asleep' ? '<button type="button" data-ag="wake">깨우기</button>' : ''}</div></li>`;
+    <div class="ag-act" hidden><button type="button" data-ag="send" class="primary">${T('이 세션에 보내기')}</button><button type="button" data-ag="map">${T('지도에서 보기')}</button><button type="button" data-ag="rename">${T('이름·설명')}</button><button type="button" data-ag="hide">${T('숨기기')}</button><button type="button" data-ag="refresh">${T('정리하고 새로 시작')}</button>${s.state === 'asleep' ? `<button type="button" data-ag="wake">${T('깨우기')}</button>` : ''}</div></li>`;
 }
 function renderAgents(ordered) {
   const on = ordered.filter((s) => s.state !== 'offline'), off = ordered.filter((s) => s.state === 'offline'), busy = on.filter((s) => s.state === 'busy').length;
   const sleep = on.filter((s) => s.state === 'asleep').length;
-  $('agentsBtn').textContent = `에이전트 ${on.length}${busy ? ` · 일하는 중 ${busy}` : ''}${sleep ? ` · 대기 끊김 ${sleep}` : ''} ▾`;
-  const wa = $('wakeAll'); wa.hidden = !sleep; if (!wa.disabled) wa.textContent = `전체 깨우기 ${sleep}`;
+  $('agentsBtn').textContent = T`에이전트 ${on.length}${busy ? T` · 일하는 중 ${busy}` : ''}${sleep ? T` · 대기 끊김 ${sleep}` : ''} ▾`;
+  const wa = $('wakeAll'); wa.hidden = !sleep; if (!wa.disabled) wa.textContent = T`전체 깨우기 ${sleep}`;
   const open = $('agentsPanel').querySelector('.ag.open button[data-k]')?.dataset.k;
-  $('agentsList').innerHTML = on.length ? on.map((s) => agentRow(s)).join('') : '<li class="empty">접속한 에이전트가 없습니다</li>';
+  $('agentsList').innerHTML = on.length ? on.map((s) => agentRow(s)).join('') : `<li class="empty">${T('접속한 에이전트가 없습니다')}</li>`;
   $('agentsOff').hidden = !off.length;
-  $('agentsOff').querySelector('summary').textContent = `끊긴 에이전트 ${off.length}`;
+  $('agentsOff').querySelector('summary').textContent = T`끊긴 에이전트 ${off.length}`;
   $('agentsOffList').innerHTML = off.map((s) => agentRow(s)).join('');
   if (open) { const li = $('agentsPanel').querySelector(`button[data-k="${CSS.escape(open)}"]`)?.closest('.ag'); if (li) { li.classList.add('open'); li.querySelector('.ag-act').hidden = false; } }
 }
@@ -860,7 +860,7 @@ $('agentsPanel').addEventListener('click', (ev) => {
   if (ev.target.closest('#wakeAll')) return wakeAll(ev.target.closest('#wakeAll'));
   const act = ev.target.closest('[data-ag]'), li = ev.target.closest('.ag'); if (!li) return;
   const k = li.querySelector('button[data-k]').dataset.k;
-  if (act?.dataset.ag === 'wake') { act.disabled = true; api('wake', { method: 'POST', body: JSON.stringify({ key: k }) }).then((r) => r.json()).then((d) => { act.textContent = wakeWord(d); }, () => { act.disabled = false; act.textContent = '못 보냄'; }); return; }
+  if (act?.dataset.ag === 'wake') { act.disabled = true; api('wake', { method: 'POST', body: JSON.stringify({ key: k }) }).then((r) => r.json()).then((d) => { act.textContent = wakeWord(d); }, () => { act.disabled = false; act.textContent = T('못 보냄'); }); return; }
   if (act) {
     agentsShow(false);
     if (act.dataset.ag === 'send') pickTarget(k);
@@ -895,8 +895,8 @@ function heicToJpeg(f) {
   return new Promise((ok, no) => {
     const u = URL.createObjectURL(f), im = new Image();
     im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); URL.revokeObjectURL(u);
-      c.toBlob((bl) => (bl ? ok(new File([bl], f.name.replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg' })) : no(new Error('JPEG로 못 바꿈'))), 'image/jpeg', 0.9); };
-    im.onerror = () => { URL.revokeObjectURL(u); no(new Error('HEIC를 못 읽음 — 사진 앱에서 JPEG로 내보내 주세요')); };
+      c.toBlob((bl) => (bl ? ok(new File([bl], f.name.replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg' })) : no(new Error(T('JPEG로 못 바꿈')))), 'image/jpeg', 0.9); };
+    im.onerror = () => { URL.revokeObjectURL(u); no(new Error(T('HEIC를 못 읽음 — 사진 앱에서 JPEG로 내보내 주세요'))); };
     im.src = u;
   });
 }
@@ -906,26 +906,26 @@ function addAttach(list) {
     // 붙여넣은 스크린샷·iOS에서 끌어 온 사진은 이름이 'image.png'뿐이거나 없고, 확장자 없이 type만 올 때가 있어 이름을 만들어 줌
     const ext = MIME_EXT[f0.type] || (f0.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
     let f = f0;
-    if (!f0.name || f0.name === 'image.png') f = new File([f0], `붙여넣기-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.${ext}`, { type: f0.type });
+    if (!f0.name || f0.name === 'image.png') f = new File([f0], T`붙여넣기-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.${ext}`, { type: f0.type });
     else if (!/\.[a-z0-9]{2,5}$/i.test(f0.name) && f0.type) f = new File([f0], `${f0.name}.${ext}`, { type: f0.type });
     const a = { file: f, url: null };
-    if (attach.filter((x) => !x.err).length >= ATTACH_MAX_N) a.err = `한 번에 ${ATTACH_MAX_N}개까지`;
-    else if (f.size > ATTACH_MAX) a.err = '50MB까지';
+    if (attach.filter((x) => !x.err).length >= ATTACH_MAX_N) a.err = T`한 번에 ${ATTACH_MAX_N}개까지`;
+    else if (f.size > ATTACH_MAX) a.err = T('50MB까지');
     else if (isHeic(f)) { a.busy = true; heicToJpeg(f).then((j) => { a.file = j; a.url = URL.createObjectURL(j); }, (e) => { a.err = e.message; }).finally(() => { a.busy = false; renderAttach(); }); }
-    else if (!ATTACH_OK.test(f.name)) a.err = `${(f.name.split('.').pop() || '?').toUpperCase()}는 못 보냄(이미지·PDF·글·코드·zip·mp4만)`;
-    else if (!f.size) a.err = '빈 파일(0B) — 다시 넣어 주세요';
+    else if (!ATTACH_OK.test(f.name)) a.err = T`${(f.name.split('.').pop() || '?').toUpperCase()}는 못 보냄(이미지·PDF·글·코드·zip·mp4만)`;
+    else if (!f.size) a.err = T('빈 파일(0B) — 다시 넣어 주세요');
     if (!a.err && !a.busy && f.type.startsWith('image/')) a.url = URL.createObjectURL(f);
     attach.push(a);
   }
   renderAttach();
 }
 function attachBlock() { // 보내기를 막는 이유(없으면 '')
-  if (attach.some((a) => a.busy)) return '첨부를 준비하는 중입니다. 잠시 뒤 보내세요';
-  if (attach.some((a) => a.err)) return '빨간 첨부는 못 보냅니다. ×로 빼고 보내세요';
+  if (attach.some((a) => a.busy)) return T('첨부를 준비하는 중입니다. 잠시 뒤 보내세요');
+  if (attach.some((a) => a.err)) return T('빨간 첨부는 못 보냅니다. ×로 빼고 보내세요');
   return '';
 }
 function renderAttach() {
-  $('askFiles').innerHTML = attach.map((a, i) => `<li class="${a.err ? 'bad' : a.busy ? 'busy' : ''}">${a.url ? `<img src="${a.url}" alt="">` : `<span class="af-ext">${a.busy ? '…' : esc((a.file.name.split('.').pop() || '').toUpperCase())}</span>`}<span class="af-nm">${esc(a.file.name)}<small>${a.err ? esc(a.err) : a.busy ? 'JPEG로 바꾸는 중' : size(a.file.size)}</small></span><button type="button" data-i="${i}" aria-label="${esc(a.file.name)} 빼기">×</button></li>`).join('');
+  $('askFiles').innerHTML = attach.map((a, i) => `<li class="${a.err ? 'bad' : a.busy ? 'busy' : ''}">${a.url ? `<img src="${a.url}" alt="">` : `<span class="af-ext">${a.busy ? '…' : esc((a.file.name.split('.').pop() || '').toUpperCase())}</span>`}<span class="af-nm">${esc(a.file.name)}<small>${a.err ? esc(a.err) : a.busy ? T('JPEG로 바꾸는 중') : size(a.file.size)}</small></span><button type="button" data-i="${i}" aria-label="${T`${esc(a.file.name)} 빼기`}">×</button></li>`).join('');
   $('askNote').textContent = attachBlock();
 }
 $('askFiles').onclick = (ev) => { const b = ev.target.closest('button[data-i]'); if (!b) return; const [a] = attach.splice(+b.dataset.i, 1); if (a?.url) URL.revokeObjectURL(a.url); renderAttach(); };
@@ -943,17 +943,17 @@ chatBox.addEventListener('drop', async (e) => {
   if (!fs.length) fs = [...dt.items].filter((it) => it.kind === 'file').map((it) => it.getAsFile()).filter(Boolean);
   if (!fs.length) { // 파일 대신 주소(URL)로만 온 경우: 같은 곳·blob·data 주소면 받아 와서 파일로
     const u = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').split('\n').find((l) => l && !l.startsWith('#'))?.trim();
-    if (u) { try { const r = await fetch(u); if (!r.ok) throw 0; const bl = await r.blob(); fs = [new File([bl], decodeURIComponent(u.split(/[?#]/)[0].split('/').pop() || ''), { type: bl.type })]; } catch { $('askNote').textContent = `끌어 놓은 것이 파일이 아니라 주소로 왔고 받아 오지 못했습니다(${u.slice(0, 60)}). 📎로 넣어 주세요`; return; } }
+    if (u) { try { const r = await fetch(u); if (!r.ok) throw 0; const bl = await r.blob(); fs = [new File([bl], decodeURIComponent(u.split(/[?#]/)[0].split('/').pop() || ''), { type: bl.type })]; } catch { $('askNote').textContent = T`끌어 놓은 것이 파일이 아니라 주소로 왔고 받아 오지 못했습니다(${u.slice(0, 60)}). 📎로 넣어 주세요`; return; } }
   }
-  if (!fs.length) { $('askNote').textContent = `끌어 놓은 것에서 파일을 못 읽었습니다(형식: ${[...dt.types].join(', ') || '없음'}). 📎로 넣어 주세요`; return; }
+  if (!fs.length) { $('askNote').textContent = T`끌어 놓은 것에서 파일을 못 읽었습니다(형식: ${[...dt.types].join(', ') || T('없음')}). 📎로 넣어 주세요`; return; }
   addAttach(fs);
 });
 function putFile(p, file, onPct) {
   return new Promise((ok, no) => {
     const x = new XMLHttpRequest(); x.open('PUT', fileUrl(p));
     x.upload.onprogress = (e) => e.lengthComputable && onPct(Math.round((e.loaded / e.total) * 100));
-    x.onload = () => (x.status === 200 ? ok() : no(new Error((() => { try { return JSON.parse(x.responseText).error; } catch { return `올리기 실패(${x.status})`; } })())));
-    x.onerror = () => no(new Error('올리다 끊김'));
+    x.onload = () => (x.status === 200 ? ok() : no(new Error((() => { try { return S(JSON.parse(x.responseText).error); } catch { return T`올리기 실패(${x.status})`; } })())));
+    x.onerror = () => no(new Error(T('올리다 끊김')));
     x.send(file);
   });
 }
@@ -967,21 +967,21 @@ $('ask').onsubmit = async (e) => {
     try {
       for (const [i, a] of attach.entries()) {
         const p = `첨부/${day}/${Math.random().toString(36).slice(2, 6)}-${a.file.name.replace(/[\\/]/g, '_')}`;
-        await putFile(p, a.file, (v) => ($('askNote').textContent = `첨부 올리는 중 ${i + 1}/${attach.length} · ${v}%`));
+        await putFile(p, a.file, (v) => ($('askNote').textContent = T`첨부 올리는 중 ${i + 1}/${attach.length} · ${v}%`));
         lines.push(`[첨부] ${p} (${size(a.file.size)})`);
       }
-    } catch (err) { btn.disabled = false; const a = attach[lines.length]; if (a) a.err = `못 올림: ${err.message}`; renderAttach(); return; }
+    } catch (err) { btn.disabled = false; const a = attach[lines.length]; if (a) a.err = T`못 올림: ${err.message}`; renderAttach(); return; }
     text = `${text || '(첨부만 보냄)'}\n\n${lines.join('\n')}`;
   }
   const use = toolsIn(text); if (use.length) text = `${use.map(toolBlock).join('\n\n')}\n\n---\n${text}`; // 고른 도구·@도구 → 지시 앞에
   const r = await api('ask', { method: 'POST', body: JSON.stringify({ to: askTo, text }) }).catch(() => null);
   btn.disabled = false;
-  if (!r?.ok) { $('askNote').textContent = r ? (await r.json().catch(() => ({}))).error || '보내지 못했습니다' : '서버에 연결되지 않습니다'; return; }
+  if (!r?.ok) { $('askNote').textContent = r ? S((await r.json().catch(() => ({}))).error) || T('보내지 못했습니다') : T('서버에 연결되지 않습니다'); return; }
   $('askText').value = ''; chatForceBottom = true; chatToBottom(); // 보낸 직후엔 항상 맨 아래
   attach.forEach((a) => a.url && URL.revokeObjectURL(a.url)); attach = []; renderAttach();
   $('askTool').value = '';
   const d = await r.json().catch(() => ({}));
-  $('askNote').textContent = d.asleep ? `보냈어요. 그 세션은 지금 대기가 끊겨 바로 못 받아요 — ${d.waker ? `${d.waker}에게 깨우기를 부탁했어요` : '깨울 세션이 없어요. 그 컴퓨터에서 세션을 한 번 깨워 주세요'}.` : d.waiting ? '보냈어요. 세션이 지금 일을 끝내면 바로 받아요(hook wait가 있어야 함).' : '';
+  $('askNote').textContent = d.asleep ? T`보냈어요. 그 세션은 지금 대기가 끊겨 바로 못 받아요 — ${d.waker ? T`${d.waker}에게 깨우기를 부탁했어요` : T('깨울 세션이 없어요. 그 컴퓨터에서 세션을 한 번 깨워 주세요')}.` : d.waiting ? T('보냈어요. 세션이 지금 일을 끝내면 바로 받아요(hook wait가 있어야 함).') : '';
 };
 $('sessionList').onclick = (ev) => { const li = ev.target.closest('li[data-k]'); if (!li) return; ev.target.closest('[data-rename]') ? renameCard(li.dataset.k) : ev.target.closest('[data-hide]') ? hideCard(li.dataset.k) : pickTarget(li.dataset.k); };
 
@@ -1043,8 +1043,8 @@ function children() {
 }
 function renderCrumbs() {
   const parts = cwd.split('/').filter(Boolean);
-  $('crumbs').innerHTML = (cwd ? `<button type="button" class="back" data-cd="${esc(parts.slice(0, -1).map((x) => x + '/').join(''))}" aria-label="위 폴더로">←</button>` : '')
-    + `<button type="button" data-cd="">파일</button>`
+  $('crumbs').innerHTML = (cwd ? `<button type="button" class="back" data-cd="${esc(parts.slice(0, -1).map((x) => x + '/').join(''))}" aria-label="${T('위 폴더로')}">←</button>` : '')
+    + `<button type="button" data-cd="">${T('파일')}</button>`
     + parts.map((x, i) => `<span aria-hidden="true">/</span><button type="button" data-cd="${esc(parts.slice(0, i + 1).map((y) => y + '/').join(''))}"${i === parts.length - 1 ? ' aria-current="page"' : ''}>${esc(x)}</button>`).join('');
 }
 function renderFiles() {
@@ -1053,13 +1053,13 @@ function renderFiles() {
   const list = $('fileList'); list.className = view === 'list' ? 'file-list' : 'file-grid';
   document.querySelectorAll('.view-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
   if (!items.length) {
-    list.innerHTML = `<li class="empty">${$('fileFind').value.trim() ? '이 폴더에 그 이름의 파일이 없습니다.' : cwd ? '빈 폴더입니다. 파일을 끌어 놓으면 여기로 올라갑니다.' : '아직 올린 파일이 없습니다. 올리기를 누르거나 파일을 여기에 끌어 놓으세요.'}</li>`;
+    list.innerHTML = `<li class="empty">${$('fileFind').value.trim() ? T('이 폴더에 그 이름의 파일이 없습니다.') : cwd ? T('빈 폴더입니다. 파일을 끌어 놓으면 여기로 올라갑니다.') : T('아직 올린 파일이 없습니다. 올리기를 누르거나 파일을 여기에 끌어 놓으세요.')}</li>`;
     return;
   }
   list.innerHTML = items.map((it, i) => {
     const k = it.dir ? 'folder' : kindOf(it.path);
     const pic = k === 'image' ? `<span class="thumb"><img src="${fileUrl(it.path)}" alt="" loading="lazy" draggable="false"></span>` : iconSvg(k);
-    const meta = it.dir ? `${it.count}개 · ${size(it.size)}` : `${size(it.size)} · ${esc(it.machine || '')} · ${ago(it.ts)}`;
+    const meta = it.dir ? T`${it.count}개 · ${size(it.size)}` : `${size(it.size)} · ${esc(S(it.machine) || '')} · ${ago(it.ts)}`;
     return `<li><button type="button" class="fi${sel.has(it.path) ? ' sel' : ''}" data-i="${i}" draggable="true" aria-pressed="${sel.has(it.path)}" title="${esc(it.name)}">${pic}<span class="nm">${esc(it.name)}</span><small>${meta}</small></button></li>`;
   }).join('');
 }
@@ -1088,8 +1088,8 @@ const targetsFor = (p) => (sel.has(p) ? [...sel] : [p]);
 function openMenu(p, x, y) {
   const ps = targetsFor(p), one = ps.length === 1, dir = p.endsWith('/'), m = $('fileMenu');
   const acts = one ? (dir ? ['open', 'rename', 'move', 'select', 'del'] : ['open', 'down', 'copy', 'share', 'rename', 'move', 'select', 'del']) : ['move', 'unselect', 'del'];
-  const word = { open: '열기', down: '받기', copy: '주소 복사', share: '공유 링크(24시간)', rename: '이름 바꾸기', move: '옮기기…', select: sel.has(p) ? '고르기 풀기' : '고르기(여러 개)', unselect: '고르기 모두 풀기', del: one ? '지우기' : `${ps.length}개 지우기` };
-  m.innerHTML = `<p class="cm-h">${esc(one ? baseName(p) : `${ps.length}개 고름`)}</p>` + acts.map((a) => `<button type="button" role="menuitem" data-act="${a}"${a === 'del' ? ' class="danger"' : ''}>${word[a]}</button>`).join('');
+  const word = { open: T('열기'), down: T('받기'), copy: T('주소 복사'), share: T('공유 링크(24시간)'), rename: T('이름 바꾸기'), move: T('옮기기…'), select: sel.has(p) ? T('고르기 풀기') : T('고르기(여러 개)'), unselect: T('고르기 모두 풀기'), del: one ? T('지우기') : T`${ps.length}개 지우기` };
+  m.innerHTML = `<p class="cm-h">${esc(one ? baseName(p) : T`${ps.length}개 고름`)}</p>` + acts.map((a) => `<button type="button" role="menuitem" data-act="${a}"${a === 'del' ? ' class="danger"' : ''}>${word[a]}</button>`).join('');
   m.dataset.p = p; m.hidden = false;
   const r = m.getBoundingClientRect();
   m.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`; m.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`;
@@ -1129,42 +1129,42 @@ $('fileMenu').onclick = async (ev) => {
   if (a === 'unselect') { sel.clear(); return renderFiles(); }
   if (a === 'down') { if (IOS) { await openViewer(p); return $('vwDown').click(); } const l = document.createElement('a'); l.href = fileUrl(p, 1); l.download = baseName(p); l.click(); return; } // 아이폰은 크게 보기의 저장하기 흐름으로
   if (a === 'share') { await openViewer(p); return $('vwShare').click(); }
-  if (a === 'copy') { const url = location.origin + fileUrl(p); try { await navigator.clipboard.writeText(url); } catch { prompt('주소', url); } return; }
+  if (a === 'copy') { const url = location.origin + fileUrl(p); try { await navigator.clipboard.writeText(url); } catch { prompt(T('주소'), url); } return; }
   if (a === 'rename') {
-    const n = prompt('새 이름', baseName(p))?.trim(); if (!n || n === baseName(p)) return;
-    if (/[\\/]/.test(n) || n === '.' || n === '..') return alert('이름에 / \\ 는 못 씁니다');
+    const n = prompt(T('새 이름'), baseName(p))?.trim(); if (!n || n === baseName(p)) return;
+    if (/[\\/]/.test(n) || n === '.' || n === '..') return alert(T('이름에 / \\ 는 못 씁니다'));
     return moveItems([p], parentOf(p), n);
   }
   if (a === 'move') {
-    const d = prompt('옮길 폴더(맨 위는 빈 칸). 예: 프로젝트/자료/', cwd); if (d == null) return;
+    const d = prompt(T('옮길 폴더(맨 위는 빈 칸). 예: 프로젝트/자료/'), cwd); if (d == null) return;
     return moveItems(ps, d.trim().replace(/^\/+/, '').replace(/\/*$/, '/').replace(/^\/$/, ''));
   }
   if (a === 'del') {
     const files = ps.flatMap((x) => (x.endsWith('/') ? fileRows.filter((f) => f.path.startsWith(x)).map((f) => f.path) : [x]));
-    if (!confirm(`${ps.length === 1 ? baseName(p) + (p.endsWith('/') ? ' 폴더' : '') : ps.length + '개'}를 지울까요?${files.length > ps.length ? ` 안에 든 파일 ${files.length}개도 함께요.` : ''} 휴지통으로 옮겨요(30일 안에 되돌릴 수 있음).`)) return;
+    if (!confirm(T`${ps.length === 1 ? baseName(p) + (p.endsWith('/') ? T(' 폴더') : '') : ps.length + T('개')}를 지울까요?${files.length > ps.length ? T` 안에 든 파일 ${files.length}개도 함께요.` : ''} 휴지통으로 옮겨요(30일 안에 되돌릴 수 있음).`)) return;
     let bad = 0;
     for (const f of ps) { const r = await fetch(`${fileUrl(f)}?exact=1`, { method: 'DELETE', credentials: 'same-origin' }).catch(() => null); if (!r?.ok) bad++; }
-    sel.clear(); loadFiles(); if (bad) alert(`${bad}개는 지우지 못했습니다`);
+    sel.clear(); loadFiles(); if (bad) alert(T`${bad}개는 지우지 못했습니다`);
   }
 };
 // 옮기기(이름 바꾸기도): 서버 {move:{from,to}}. 같은 이름이 이미 있으면 먼저 물음(서버는 덮어쓰지 않고 건너뜀)
 async function moveItems(ps, dest, newName) {
   ps = ps.filter((x) => parentOf(x) !== dest || newName); // 이미 그 폴더에 있는 것은 뺌
-  const bad = ps.find((x) => x.endsWith('/') && dest.startsWith(x)); if (bad) return alert(`${baseName(bad)} 폴더를 자기 안으로는 못 옮깁니다`);
+  const bad = ps.find((x) => x.endsWith('/') && dest.startsWith(x)); if (bad) return alert(T`${baseName(bad)} 폴더를 자기 안으로는 못 옮깁니다`);
   if (!ps.length) return;
   const r0 = await fetch(`${FILE_API}?prefix=${encodeURIComponent(dest)}`, { credentials: 'same-origin' }).catch(() => null);
   const there = r0?.ok ? (await r0.json()).files.map((f) => f.path) : [];
   const dst = (x) => dest + (newName || baseName(x)) + (x.endsWith('/') ? '/' : '');
   const clash = ps.filter((x) => there.some((t) => (x.endsWith('/') ? t.startsWith(dst(x)) : t === dst(x))));
-  if (clash.length && !confirm(`'${dest || '맨 위'}'에 같은 이름이 있습니다: ${clash.map(baseName).join(', ')}\n확인 = 겹치는 파일은 그대로 두고 나머지만 옮김 · 취소 = 그만둠`)) return;
+  if (clash.length && !confirm(T`'${dest || T('맨 위')}'에 같은 이름이 있습니다: ${clash.map(baseName).join(', ')}\n확인 = 겹치는 파일은 그대로 두고 나머지만 옮김 · 취소 = 그만둠`)) return;
   let moved = 0, skipped = 0, err = '';
   for (const x of ps) {
     const r = await fetch(FILE_API, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ move: { from: x, to: dst(x) } }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) err = d.error || '서버에 연결되지 않습니다'; else { moved += d.moved; skipped += d.skipped.length; }
+    if (!r?.ok) err = S(d.error) || T('서버에 연결되지 않습니다'); else { moved += d.moved; skipped += d.skipped.length; }
   }
   sel.clear(); loadFiles();
-  $('moveNote').textContent = err ? `옮기지 못함: ${err}` : `${dest || '맨 위'}로 ${moved}개 옮김${skipped ? ` · 같은 이름이라 건너뜀 ${skipped}개` : ''}`;
+  $('moveNote').textContent = err ? T`옮기지 못함: ${err}` : T`${dest || T('맨 위')}로 ${moved}개 옮김${skipped ? T` · 같은 이름이라 건너뜀 ${skipped}개` : ''}`;
   $('moveNote').className = `move-note${err ? ' bad' : ''}`; clearTimeout(moveItems.t); moveItems.t = setTimeout(() => ($('moveNote').textContent = ''), 5000);
 }
 // 끌어서 옮기기: 목록의 파일·폴더를 폴더 칸이나 위쪽 경로(상위 폴더)에 놓음. PC에서 끌어 오는 올리기(Files)와 다른 종류(MOVE_T)로 구분
@@ -1174,9 +1174,9 @@ $('fileList').addEventListener('dragstart', (ev) => {
   const b = ev.target.closest('.fi'); if (!b) return;
   dragPs = targetsFor(items[+b.dataset.i].path);
   ev.dataTransfer.setData(MOVE_T, JSON.stringify(dragPs)); ev.dataTransfer.effectAllowed = 'move';
-  $('files').classList.add('moving'); $('moveNote').className = 'move-note'; $('moveNote').textContent = `${dragPs.length}개 옮기는 중 · 폴더나 위쪽 경로에 놓으세요`;
+  $('files').classList.add('moving'); $('moveNote').className = 'move-note'; $('moveNote').dataset.hint = 1; $('moveNote').textContent = T`${dragPs.length}개 옮기는 중 · 폴더나 위쪽 경로에 놓으세요`;
 });
-addEventListener('dragend', () => { if (!dragPs) return; dragPs = null; $('files').classList.remove('moving'); document.querySelectorAll('.drop-on').forEach((e) => e.classList.remove('drop-on')); if ($('moveNote').textContent.endsWith('놓으세요')) $('moveNote').textContent = ''; });
+addEventListener('dragend', () => { if (!dragPs) return; dragPs = null; $('files').classList.remove('moving'); document.querySelectorAll('.drop-on').forEach((e) => e.classList.remove('drop-on')); if ($('moveNote').dataset.hint) $('moveNote').textContent = ''; delete $('moveNote').dataset.hint; });
 const dropDir = (ev) => { // 놓을 수 있는 폴더 경로, 없으면 null
   if (!dragPs || !ev.dataTransfer.types.includes(MOVE_T)) return null;
   const c = ev.target.closest('#crumbs button[data-cd]'), f = ev.target.closest('#fileList .fi');
@@ -1198,12 +1198,12 @@ async function openViewer(p) {
   if (!f) { // 대화창 알림에서 연 다른 폴더 파일
     const r = await fetch(`${FILE_API}?prefix=${encodeURIComponent(p)}`, { credentials: 'same-origin' }).catch(() => null);
     f = r?.ok ? (await r.json()).files.find((x) => x.path === p) : null;
-    if (!f) return alert('지워졌거나 없는 파일입니다');
+    if (!f) return alert(T('지워졌거나 없는 파일입니다'));
   }
   vwPath = p;
   const k = kindOf(p), u = fileUrl(p), dlg = $('viewer'), body = $('vwBody');
   $('vwName').textContent = p.split('/').pop();
-  $('vwMeta').textContent = `${p} · ${size(f.size)} · ${f.machine || ''}${f.session && f.session !== 'web' && f.session !== 'files' ? ' ' + f.session.slice(0, 8) : ''} · ${new Date(f.ts).toLocaleString('ko-KR')}`;
+  $('vwMeta').textContent = `${p} · ${size(f.size)} · ${S(f.machine) || ''}${f.session && f.session !== 'web' && f.session !== 'files' ? ' ' + f.session.slice(0, 8) : ''} · ${new Date(f.ts).toLocaleString(LOCALE)}`;
   $('vwDown').href = fileUrl(p, 1);
   const list = vwFiles(), i = list.findIndex((x) => x.path === p);
   $('vwPrev').disabled = i <= 0; $('vwNext').disabled = i < 0 || i >= list.length - 1;
@@ -1213,15 +1213,15 @@ async function openViewer(p) {
   else if (k === 'audio') body.innerHTML = `${iconSvg('audio')}<audio src="${u}" controls autoplay></audio>`;
   else if (k === 'pdf') body.innerHTML = `<iframe src="${u}" title="${esc(p)}"></iframe>`;
   else if (TEXTY.test(EXT(p))) {
-    body.innerHTML = '<p class="vw-note">불러오는 중…</p>';
+    body.innerHTML = `<p class="vw-note">${T('불러오는 중…')}</p>`;
     const big = f.size > 1048576; // 1MB 넘으면 앞부분만
     const r = await fetch(u, { credentials: 'same-origin', headers: big ? { Range: 'bytes=0-1048575' } : {} }).catch(() => null);
     if (vwPath !== p) return;
     const t = r?.ok ? await r.text() : null;
-    body.innerHTML = t == null ? '<p class="vw-note">내용을 불러오지 못했습니다.</p>'
-      : (big ? '<p class="vw-note">1MB까지만 보여 줍니다. 전체는 받기로.</p>' : '') + (EXT(p) === 'md' ? `<div class="vw-md">${md(t)}</div>` : `<pre class="vw-pre"></pre>`);
+    body.innerHTML = t == null ? `<p class="vw-note">${T('내용을 불러오지 못했습니다.')}</p>`
+      : (big ? `<p class="vw-note">${T('1MB까지만 보여 줍니다. 전체는 받기로.')}</p>` : '') + (EXT(p) === 'md' ? `<div class="vw-md">${md(t)}</div>` : `<pre class="vw-pre"></pre>`);
     const pre = body.querySelector('.vw-pre'); if (pre) pre.textContent = t;
-  } else body.innerHTML = `${iconSvg(k)}<dl class="vw-info"><dt>크기</dt><dd>${size(f.size)}</dd><dt>올린 곳</dt><dd>${esc(f.machine || '')}</dd><dt>올린 때</dt><dd>${esc(new Date(f.ts).toLocaleString('ko-KR'))}</dd></dl><p class="vw-note">이 종류는 미리 볼 수 없습니다. 받기로 내려받으세요.</p>`;
+  } else body.innerHTML = `${iconSvg(k)}<dl class="vw-info"><dt>${T('크기')}</dt><dd>${size(f.size)}</dd><dt>${T('올린 곳')}</dt><dd>${esc(S(f.machine) || '')}</dd><dt>${T('올린 때')}</dt><dd>${esc(new Date(f.ts).toLocaleString(LOCALE))}</dd></dl><p class="vw-note">${T('이 종류는 미리 볼 수 없습니다. 받기로 내려받으세요.')}</p>`;
   if (!dlg.open) dlg.showModal();
 }
 function closeViewer() { const d = $('viewer'); if (d.open) d.close(); }
@@ -1236,22 +1236,22 @@ $('viewer').onkeydown = (ev) => {
 };
 $('vwCopy').onclick = async () => {
   const url = location.origin + fileUrl(vwPath);
-  try { await navigator.clipboard.writeText(url); $('vwCopy').textContent = '복사됨'; } catch { prompt('주소', url); }
-  setTimeout(() => ($('vwCopy').textContent = '주소 복사'), 1500);
+  try { await navigator.clipboard.writeText(url); $('vwCopy').textContent = T('복사됨'); } catch { prompt(T('주소'), url); }
+  setTimeout(() => ($('vwCopy').textContent = T('주소 복사')), 1500);
 };
 // 공유 링크: 로그인 없이 이 파일 하나만 24시간 받는 주소(서버가 서명). 비밀번호 모르는 사람에게 보낼 때
 $('vwShare').onclick = async () => {
   const b = $('vwShare'), r = await fetch(fileUrl(vwPath) + '?share=24', { method: 'POST' }).catch(() => null), d = r ? await r.json().catch(() => ({})) : {};
-  if (!r?.ok || !d.link) { b.textContent = d.error || '못 만듦'; return setTimeout(() => (b.textContent = '공유 링크'), 2000); }
+  if (!r?.ok || !d.link) { b.textContent = S(d.error) || T('못 만듦'); return setTimeout(() => (b.textContent = T('공유 링크')), 2000); }
   const url = d.shortUrl || `${location.origin}${FILE_API}/${d.link}`; // 짧은 주소 <SHORT_URL>/s/<코드>(서버가 만듦)
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) return shareAsk('24시간 받기 링크를 만들었습니다', '공유하기', { title: vwPath.split('/').pop(), text: '24시간 받기 링크', url }); // 폰: 공유 시트
-  try { await navigator.clipboard.writeText(url); b.textContent = '복사됨(24시간)'; } catch { prompt('24시간 공유 링크', url); }
-  setTimeout(() => (b.textContent = '공유 링크'), 2000);
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) return shareAsk(T('24시간 받기 링크를 만들었습니다'), T('공유하기'), { title: vwPath.split('/').pop(), text: T('24시간 받기 링크'), url }); // 폰: 공유 시트
+  try { await navigator.clipboard.writeText(url); b.textContent = T('복사됨(24시간)'); } catch { prompt(T('24시간 공유 링크'), url); }
+  setTimeout(() => (b.textContent = T('공유 링크')), 2000);
 };
 // 공유 시트는 누른 버튼 옆에 붙어 뜸(iOS 26 팝오버) → 맨 아래 버튼에서 열면 잘림. 화면 가운데 버튼을 한 번 더 눌러 열게 함(fetch 뒤라 사용자 동작도 새로 필요)
 function shareAsk(msg, label, data) {
   $('vwShareMsg').textContent = msg; $('vwShareGo').textContent = label; $('vwSharebox').hidden = false;
-  $('vwShareGo').onclick = async () => { $('vwSharebox').hidden = true; try { await navigator.share(data); } catch (e) { if (e?.name !== 'AbortError') alert('공유하지 못했습니다: ' + (e?.message || e)); } };
+  $('vwShareGo').onclick = async () => { $('vwSharebox').hidden = true; try { await navigator.share(data); } catch (e) { if (e?.name !== 'AbortError') alert(T('공유하지 못했습니다: ') + (e?.message || e)); } };
 }
 $('vwShareNo').onclick = () => ($('vwSharebox').hidden = true);
 // 받기(아이폰·아이패드): <a download>는 홈 화면 앱에서 링크 공유 시트로 새서 '파일에 저장'이 안 됨 → 파일을 받아 공유 시트에 파일로 넘김('비디오 저장'·'파일에 저장')
@@ -1263,14 +1263,14 @@ $('vwDown').onclick = (ev) => {
   ev.preventDefault();
   const b = $('vwDown'), name = p.split('/').pop(), x = new XMLHttpRequest();
   x.open('GET', fileUrl(p)); x.responseType = 'blob';
-  x.onprogress = (e) => e.lengthComputable && (b.textContent = `받는 중 ${Math.round((e.loaded / e.total) * 100)}%`);
+  x.onprogress = (e) => e.lengthComputable && (b.textContent = T`받는 중 ${Math.round((e.loaded / e.total) * 100)}%`);
   x.onloadend = () => {
-    b.textContent = '받기';
+    b.textContent = T('받기');
     if (vwPath !== p) return;
-    if (x.status !== 200) return alert('받지 못했습니다');
+    if (x.status !== 200) return alert(T('받지 못했습니다'));
     const file = new File([x.response], name, { type: x.response.type || 'application/octet-stream' });
     if (!navigator.canShare({ files: [file] })) { location.href = fileUrl(p, 1); return; }
-    shareAsk(`${name} 받음 · 공유 시트에서 '비디오 저장'이나 '파일에 저장'을 고르세요`, '저장하기', { files: [file] });
+    shareAsk(T`${name} 받음 · 공유 시트에서 '비디오 저장'이나 '파일에 저장'을 고르세요`, T('저장하기'), { files: [file] });
   };
   x.send();
 };
@@ -1282,40 +1282,40 @@ for (const id of ['viewer', 'msgView']) {
 }
 $('viewer').addEventListener('click', (ev) => { if (ev.target === $('viewer')) $('viewer').close(); }); // 바깥 누르면 닫기
 $('vwDel').onclick = async () => {
-  const p = vwPath; if (!p || !confirm(`${p} 파일을 지울까요? 휴지통으로 옮겨요(30일 안에 되돌릴 수 있음).`)) return;
+  const p = vwPath; if (!p || !confirm(T`${p} 파일을 지울까요? 휴지통으로 옮겨요(30일 안에 되돌릴 수 있음).`)) return;
   const r = await fetch(fileUrl(p), { method: 'DELETE', credentials: 'same-origin' }).catch(() => null);
-  if (!r?.ok) return alert(r ? (await r.json().catch(() => ({}))).error || '지우지 못했습니다' : '서버에 연결되지 않습니다');
+  if (!r?.ok) return alert(r ? S((await r.json().catch(() => ({}))).error) || T('지우지 못했습니다') : T('서버에 연결되지 않습니다'));
   closeViewer(); loadFiles();
 };
 
 // 올리기: 지금 폴더로. XHR로 진행률 표시. 같은 이름이 있으면 덮어씀
 function upload(file) {
   const p = cwd + file.name;
-  const li = document.createElement('li'); li.innerHTML = `<span>${esc(p)}</span><span>올리는 중 0%</span><progress max="100" value="0"></progress>`;
+  const li = document.createElement('li'); li.innerHTML = `<span>${esc(p)}</span><span>${T('올리는 중 0%')}</span><progress max="100" value="0"></progress>`;
   $('uploads').append(li);
   const xhr = new XMLHttpRequest();
   xhr.open('PUT', fileUrl(p));
-  xhr.upload.onprogress = (e) => { if (e.lengthComputable) { const v = Math.round((e.loaded / e.total) * 100); li.querySelector('progress').value = v; li.children[1].textContent = `올리는 중 ${v}%`; } };
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) { const v = Math.round((e.loaded / e.total) * 100); li.querySelector('progress').value = v; li.children[1].textContent = T`올리는 중 ${v}%`; } };
   // 완료는 3초 보이고 사라짐, 실패·끊김은 눌러서 지울 때까지 남김
-  xhr.onload = () => { if (xhr.status === 200) { li.children[1].textContent = '완료'; li.children[1].className = 'ok'; setTimeout(() => li.remove(), 3000); loadFiles(); } else { li.children[1].textContent = '실패 · 눌러서 닫기'; li.children[1].className = 'bad'; li.title = xhr.responseText; li.onclick = () => li.remove(); } };
-  xhr.onerror = () => { li.children[1].textContent = '끊김 · 눌러서 닫기'; li.children[1].className = 'bad'; li.onclick = () => li.remove(); };
+  xhr.onload = () => { if (xhr.status === 200) { li.children[1].textContent = T('완료'); li.children[1].className = 'ok'; setTimeout(() => li.remove(), 3000); loadFiles(); } else { li.children[1].textContent = T('실패 · 눌러서 닫기'); li.children[1].className = 'bad'; li.title = xhr.responseText; li.onclick = () => li.remove(); } };
+  xhr.onerror = () => { li.children[1].textContent = T('끊김 · 눌러서 닫기'); li.children[1].className = 'bad'; li.onclick = () => li.remove(); };
   xhr.send(file);
 }
 // 휴지통: 목록과 되돌리기(같은 이름이 있으면 서버가 번호를 붙임)
 async function loadTrash() {
   const r = await api('trash').catch(() => null), items = r?.ok ? (await r.json()).items : null;
-  $('trashList').innerHTML = !items ? '<li>목록을 불러오지 못했습니다</li>' : items.length ? items.map((x) => `<li><div><b>${esc(x.path)}</b><small>${x.over ? '덮어쓴 옛 파일 · ' : ''}${x.n > 1 ? `${x.n}개 · ` : ''}${esc(x.by || '')} · ${x.left}일 남음</small></div><button type="button" class="ghost-btn" data-restore="${x.id}">되돌리기</button></li>`).join('') : '<li>비어 있습니다</li>';
+  $('trashList').innerHTML = !items ? `<li>${T('목록을 불러오지 못했습니다')}</li>` : items.length ? items.map((x) => `<li><div><b>${esc(x.path)}</b><small>${x.over ? T('덮어쓴 옛 파일 · ') : ''}${x.n > 1 ? T`${x.n}개 · ` : ''}${esc(S(x.by) || '')} · ${T`${x.left}일 남음`}</small></div><button type="button" class="ghost-btn" data-restore="${x.id}">${T('되돌리기')}</button></li>`).join('') : `<li>${T('비어 있습니다')}</li>`;
 }
 $('trashBtn').onclick = () => { loadTrash(); $('trashDlg').showModal(); };
 $('trashClose').onclick = () => $('trashDlg').close();
 $('trashList').onclick = async (ev) => {
   const b = ev.target.closest('[data-restore]'); if (!b) return; b.disabled = true;
   const r = await api('trash', { method: 'POST', body: JSON.stringify({ restore: [+b.dataset.restore] }) }).catch(() => null);
-  if (!r?.ok) alert('되돌리지 못했습니다'); loadTrash(); loadFiles();
+  if (!r?.ok) alert(T('되돌리지 못했습니다')); loadTrash(); loadFiles();
 };
 $('filePick').onchange = () => { [...$('filePick').files].forEach(upload); $('filePick').value = ''; };
 const fz = $('files');
-fz.ondragover = (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!fz.classList.contains('drag')) { fz.querySelector('.drop-hint').textContent = `여기에 놓으면 '${cwd.replace(/\/$/, '') || '맨 위'}' 폴더로 올라갑니다`; fz.classList.add('drag'); } } };
+fz.ondragover = (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!fz.classList.contains('drag')) { fz.querySelector('.drop-hint').textContent = T`여기에 놓으면 '${cwd.replace(/\/$/, '') || T('맨 위')}' 폴더로 올라갑니다`; fz.classList.add('drag'); } } };
 fz.ondragleave = (e) => { if (!fz.contains(e.relatedTarget)) fz.classList.remove('drag'); };
 fz.ondrop = (e) => { e.preventDefault(); fz.classList.remove('drag'); [...e.dataTransfer.files].forEach(upload); };
 
@@ -1330,23 +1330,23 @@ function renderTodos() {
   const open = todoRows.filter((t) => !t.done_ts), done = todoRows.filter((t) => t.done_ts);
   if (!$('app').hidden) renderPending(); // 지도에 할 일 선·표시
   document.querySelectorAll('[data-todo-count]').forEach((b) => (b.textContent = open.length || ''));
-  const who = (t) => (String(t.session).startsWith("pair:") ? "새 기기 붙이기" : t.from ? nameOf(t.from) : t.name || `${t.machine} 세션 ${String(t.session).slice(0, 4)}`);
+  const who = (t) => (String(t.session).startsWith("pair:") ? T("새 기기 붙이기") : t.from ? nameOf(t.from) : t.name || T`${t.machine} 세션 ${String(t.session).slice(0, 4)}`);
   // 종류: 승인(🔐 진행/거절 — 둘 다 세션에 알림) / 사용자가 할 일(했어요/필요 없음)
   const item = (t) => {
     const ap = t.kind === 'approve', note = t.note || '', back = note.startsWith('세션이 거둬들임'), rejected = ap && note.startsWith('거절'), memo = note.replace(/^(진행|거절):?\s*/, '');
-    const doneLine = back || t.kind === 'ask' ? `${esc(note)} · ${ago(t.done_ts)}` : ap ? `${rejected ? '✕ 거절함' : '✓ 진행함'} · ${ago(t.done_ts)}${memo ? ' — ' + esc(memo) : ''}`
-      : `✓ ${ago(t.done_ts)} 체크${note ? ' — ' + esc(note) : ''} <button type="button" data-undo>되돌리기</button>`;
-    const act = t.kind === 'ask' ? `${(t.choices || []).map((c) => `<button type="button" data-ans="${esc(c.t)}"${c.rec ? ' class="go"' : ''}>${esc(c.t)}${c.rec ? ' (추천)' : ''}</button>`).join('')}<input type="text" placeholder="직접 쓰기(비밀번호·키는 적지 마세요)" aria-label="답"><button type="button" data-done>답 보내기</button><button type="button" data-drop class="td-drop">답 안 함</button>`
-      : ap ? `<input type="text" placeholder="메모(선택): 예) 하나만 먼저" aria-label="세션에게 남길 메모"><button type="button" data-done class="go">진행</button><button type="button" data-drop class="td-drop no">거절</button>`
-      : `<input type="text" placeholder="메모(선택): 예) 넣었음, 비번은 따로 줌" aria-label="세션에게 남길 메모"><button type="button" data-done>했어요</button><button type="button" data-drop class="td-drop" title="세션에 알리지 않고 뺌">필요 없음</button>`;
+    const doneLine = back || t.kind === 'ask' ? `${esc(S(note))} · ${ago(t.done_ts)}` : ap ? `${rejected ? T('✕ 거절함') : T('✓ 진행함')} · ${ago(t.done_ts)}${memo ? ' — ' + esc(memo) : ''}`
+      : `${T`✓ ${ago(t.done_ts)} 체크${note ? ' — ' + esc(S(note)) : ''}`} <button type="button" data-undo>${T('되돌리기')}</button>`;
+    const act = t.kind === 'ask' ? `${(t.choices || []).map((c) => `<button type="button" data-ans="${esc(c.t)}"${c.rec ? ' class="go"' : ''}>${esc(c.t)}${c.rec ? T(' (추천)') : ''}</button>`).join('')}<input type="text" placeholder="${T('직접 쓰기(비밀번호·키는 적지 마세요)')}" aria-label="${T('답')}"><button type="button" data-done>${T('답 보내기')}</button><button type="button" data-drop class="td-drop">${T('답 안 함')}</button>`
+      : ap ? `<input type="text" placeholder="${T('메모(선택): 예) 하나만 먼저')}" aria-label="${T('세션에게 남길 메모')}"><button type="button" data-done class="go">${T('진행')}</button><button type="button" data-drop class="td-drop no">${T('거절')}</button>`
+      : `<input type="text" placeholder="${T('메모(선택): 예) 넣었음, 비번은 따로 줌')}" aria-label="${T('세션에게 남길 메모')}"><button type="button" data-done>${T('했어요')}</button><button type="button" data-drop class="td-drop" title="${T('세션에 알리지 않고 뺌')}">${T('필요 없음')}</button>`;
     return `<li class="td${ap ? ' approve' : ''}${t.done_ts ? ' done' : ''}${rejected ? ' rejected' : ''}" data-id="${t.id}">
-      <div class="td-head"><span class="td-from">${ap ? '<span class="td-kind" title="승인 요청">🔐 승인</span> ' : t.kind === 'ask' ? '<span class="td-kind">질문</span> ' : ''}${esc(who(t))}</span><time>${ago(t.ts)}</time></div>
-      <div class="td-text">${md(t.text)}</div>
-      ${t.detail ? `<details><summary>자세히</summary><div class="td-detail">${md(t.detail)}</div></details>` : ''}
+      <div class="td-head"><span class="td-from">${ap ? `<span class="td-kind" title="${T('승인 요청')}">${T('🔐 승인')}</span> ` : t.kind === 'ask' ? `<span class="td-kind">${T('질문')}</span> ` : ''}${esc(who(t))}</span><time>${ago(t.ts)}</time></div>
+      <div class="td-text">${md(S(t.text))}</div>
+      ${t.detail ? `<details><summary>${T('자세히')}</summary><div class="td-detail">${md(S(t.detail))}</div></details>` : ''}
       ${t.done_ts ? `<div class="td-done">${doneLine}</div>` : `<div class="td-act${t.kind === 'ask' ? ' ask' : ''}">${act}</div>`}</li>`;
   };
-  $('todoList').innerHTML = (open.length ? open.map(item).join('') : '<li class="empty">지금 할 일이 없습니다. 세션이 승인이나 직접 할 일을 맡기면 여기에 뜹니다.</li>')
-    + (done.length ? `<li class="td-sep">끝난 것</li>${done.map(item).join('')}` : '');
+  $('todoList').innerHTML = (open.length ? open.map(item).join('') : `<li class="empty">${T('지금 할 일이 없습니다. 세션이 승인이나 직접 할 일을 맡기면 여기에 뜹니다.')}</li>`)
+    + (done.length ? `<li class="td-sep">${T('끝난 것')}</li>${done.map(item).join('')}` : '');
 }
 $('todoList').onclick = async (ev) => {
   const li = ev.target.closest('li.td'); if (!li) return;
@@ -1354,12 +1354,12 @@ $('todoList').onclick = async (ev) => {
   const ask = todoRows.find((t) => t.id === +id)?.kind === 'ask', ans = ev.target.closest('[data-ans]');
   if (ans || (ask && ev.target.closest('[data-done]'))) {
     const text = ans ? ans.dataset.ans : li.querySelector('input').value.trim(); if (!text) return li.querySelector('input').focus();
-    const r = await api(`todos/${id}/answer`, { method: 'POST', body: JSON.stringify({ text }) }).catch(() => null); if (!r?.ok) return alert('답을 보내지 못했습니다'); loadTodos();
+    const r = await api(`todos/${id}/answer`, { method: 'POST', body: JSON.stringify({ text }) }).catch(() => null); if (!r?.ok) return alert(T('답을 보내지 못했습니다')); loadTodos();
   } else if (ev.target.closest('[data-done]')) {
     const btn = ev.target.closest('[data-done]'); btn.disabled = true;
     const note = li.querySelector('input')?.value.trim() || '';
     const r = await api(`todos/${id}/done`, { method: 'POST', body: JSON.stringify({ note }) }).catch(() => null);
-    if (!r?.ok) { btn.disabled = false; return alert('체크하지 못했습니다'); }
+    if (!r?.ok) { btn.disabled = false; return alert(T('체크하지 못했습니다')); }
     loadTodos();
   } else if (ev.target.closest('[data-drop]')) {
     await api(`todos/${id}/drop`, { method: 'POST', body: '{}' }).catch(() => null); loadTodos();
@@ -1422,7 +1422,7 @@ function buildJobs() {
   }
   return jobs.reverse();
 }
-const JOB_WORD = { sent: '지시됨', doing: '진행 중', done: '완료', stale: '안 받아 감' };
+const JOB_WORD = { sent: T('지시됨'), doing: T('진행 중'), done: T('완료'), stale: T('안 받아 감') };
 // 토큰: 세션별 오늘·7일(서버 /api/usage, 1분에 한 번). 금액은 API 단가 기준 추정(구독 청구와 다름)
 let usageData = null, usageAt = 0;
 const tokFmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n));
@@ -1437,8 +1437,8 @@ function renderUsage() {
   const box = $('jobsUsage'); if (!box) return;
   const u = usageData; if (!u) { box.innerHTML = ''; return; }
   const rows = u.sessions.filter((x) => sessions.has(x.key) && !isHidden(x.key) && (x.today.tok || x.week.tok));
-  box.innerHTML = `<div class="ju-sum"><b>오늘 토큰 ${tokFmt(u.today.tok)} · ${usd(u.today.usd)}</b><span>7일 ${tokFmt(u.week.tok)} · ${usd(u.week.usd)} <small>(API 단가 기준 추정)</small></span></div>`
-    + (rows.length ? `<ul>${rows.map((x) => `<li><b>${esc(nameOf(x.key))}</b><span>오늘 ${tokFmt(x.today.tok)} · ${usd(x.today.usd)}</span><span class="ju-w">7일 ${usd(x.week.usd)}</span>${x.ctx >= 150e3 ? `<span class="ju-big" title="마지막 요청 입력 ${tokFmt(x.ctx)} — 새로 띄우면 비용이 줄어요">컨텍스트 ${tokFmt(x.ctx)} · 새로 띄우기 권장</span>` : x.ctx ? `<span class="ju-ctx">컨텍스트 ${tokFmt(x.ctx)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="ju-none">아직 모인 사용량이 없어요(새 hub-hook.sh를 넣은 세션이 턴을 끝내면 쌓임)</p>');
+  box.innerHTML = `<div class="ju-sum"><b>${T`오늘 토큰 ${tokFmt(u.today.tok)}`} · ${usd(u.today.usd)}</b><span>${T`7일 ${tokFmt(u.week.tok)}`} · ${usd(u.week.usd)} <small>${T('(API 단가 기준 추정)')}</small></span></div>`
+    + (rows.length ? `<ul>${rows.map((x) => `<li><b>${esc(nameOf(x.key))}</b><span>${T`오늘 ${tokFmt(x.today.tok)}`} · ${usd(x.today.usd)}</span><span class="ju-w">${T`7일 ${usd(x.week.usd)}`}</span>${x.ctx >= 150e3 ? `<span class="ju-big" title="${T`마지막 요청 입력 ${tokFmt(x.ctx)} — 새로 띄우면 비용이 줄어요`}">${T`컨텍스트 ${tokFmt(x.ctx)}`} · ${T('새로 띄우기 권장')}</span>` : x.ctx ? `<span class="ju-ctx">${T`컨텍스트 ${tokFmt(x.ctx)}`}</span>` : ''}</li>`).join('')}</ul>` : `<p class="ju-none">${T('아직 모인 사용량이 없어요(새 hub-hook.sh를 넣은 세션이 턴을 끝내면 쌓임)')}</p>`);
 }
 function renderJobs() {
   if ($('app').dataset.side !== 'jobs' && $('app').dataset.tab !== 'jobs') return;
@@ -1449,36 +1449,36 @@ function renderJobs() {
   $('jobsTop').innerHTML = ais.map((s) => {
     const mine = jobs.filter((j) => j.to === s.key && (j.st === 'sent' || j.st === 'doing')), doing = mine.filter((j) => j.st === 'doing');
     const now = doing[0]?.text || (s.state === 'busy' ? first(s.doing) : '');
-    const word = s.state === 'asleep' ? '대기 끊김' : doing.length ? `진행 중 ${doing.length}` : mine.length ? `지시됨 ${mine.length}` : s.state === 'busy' ? '일하는 중' : '쉬는 중';
+    const word = s.state === 'asleep' ? T('대기 끊김') : doing.length ? T`진행 중 ${doing.length}` : mine.length ? T`지시됨 ${mine.length}` : s.state === 'busy' ? T('일하는 중') : T('쉬는 중');
     return `<li class="jt ${s.state}"><span class="dot ${s.state}"></span><b>${esc(label(s))}</b><span class="jt-w">${esc(word)}</span>${now ? `<span class="jt-now">${esc(clip(now, 40))}</span>` : ''}</li>`;
-  }).join('') || '<li class="empty">접속한 AI가 없습니다</li>';
+  }).join('') || `<li class="empty">${T('접속한 AI가 없습니다')}</li>`;
   // 아래: 일 한 줄씩(진행·지시 먼저, 완료는 최근 하루만 · 접기)
   const day = Date.now() - 864e5, open = jobs.filter((j) => j.st === 'sent' || j.st === 'doing'), done = jobs.filter((j) => j.st === 'done' && j.done > day), stale = jobs.filter((j) => j.st === 'stale' && j.ts > day);
   const row = (j) => {
-    const s = sessions.get(j.to), word = j.st === 'sent' && s?.state === 'asleep' ? '깨우는 중' : JOB_WORD[j.st];
-    return `<li class="jb ${j.st}${j.guess ? ' guess' : ''}" data-id="${j.id}"><span class="jb-st">${word}${j.guess && j.st === 'done' ? '(추정)' : ''}</span><b>${esc(nameOf(j.to))}</b><span class="jb-t">${esc(clip(j.text))}${j.ups ? ` <i class="jb-up">${j.upWait ? '추가 요청 대기' : '+추가 요청 ' + j.ups}</i>` : ''}</span><small>${j.from === 'me' ? '나' : esc(nameOf(j.from))} · ${clock(j.done || j.ts)}</small></li>`;
+    const s = sessions.get(j.to), word = j.st === 'sent' && s?.state === 'asleep' ? T('깨우는 중') : JOB_WORD[j.st];
+    return `<li class="jb ${j.st}${j.guess ? ' guess' : ''}" data-id="${j.id}"><span class="jb-st">${word}${j.guess && j.st === 'done' ? T('(추정)') : ''}</span><b>${esc(nameOf(j.to))}</b><span class="jb-t">${esc(clip(j.text))}${j.ups ? ` <i class="jb-up">${j.upWait ? T('추가 요청 대기') : T('+추가 요청 ') + j.ups}</i>` : ''}</span><small>${j.from === 'me' ? T('나') : esc(nameOf(j.from))} · ${clock(j.done || j.ts)}</small></li>`;
   };
-  $('jobsList').innerHTML = (open.length ? open.map(row).join('') : '<li class="empty">진행 중인 일이 없습니다</li>')
-    + (done.length ? `<li class="jb-fold"><details${open.length ? '' : ' open'}><summary>완료 ${done.length}개 (접힘 · 끝난 일)</summary><ul>${done.map(row).join('')}</ul></details></li>` : '')
-    + (stale.length ? `<li class="jb-fold"><details><summary>오래돼 안 받아 간 것 ${stale.length}개 (접힘)</summary><ul>${stale.map(row).join('')}</ul></details></li>` : '');
+  $('jobsList').innerHTML = (open.length ? open.map(row).join('') : `<li class="empty">${T('진행 중인 일이 없습니다')}</li>`)
+    + (done.length ? `<li class="jb-fold"><details${open.length ? '' : ' open'}><summary>${T`완료 ${done.length}개 (접힘 · 끝난 일)`}</summary><ul>${done.map(row).join('')}</ul></details></li>` : '')
+    + (stale.length ? `<li class="jb-fold"><details><summary>${T`오래돼 안 받아 간 것 ${stale.length}개 (접힘)`}</summary><ul>${stale.map(row).join('')}</ul></details></li>` : '');
 }
 // 진행 줄을 누르면: 상태·맡긴 쪽→받은 쪽·시각·지시 전문·답이나 보고 전문을 모달로('대화에서 보기'로 대화창 이동)
 function openJob(id) {
   const j = buildJobs().find((x) => x.id === +id); if (!j) return;
-  const s = sessions.get(j.to), word = (j.st === 'sent' && s?.state === 'asleep' ? '깨우는 중' : JOB_WORD[j.st]) + (j.guess && j.st === 'done' ? '(추정 — 받는 쪽이 그 뒤 쉬거나 보고함)' : '');
-  const when = (t) => (t ? new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+  const s = sessions.get(j.to), word = (j.st === 'sent' && s?.state === 'asleep' ? T('깨우는 중') : JOB_WORD[j.st]) + (j.guess && j.st === 'done' ? T('(추정 — 받는 쪽이 그 뒤 쉬거나 보고함)') : '');
+  const when = (t) => (t ? new Date(t).toLocaleString(LOCALE, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const ans = j.answer ? (j.answer.type === 'prompt' ? stripSys(j.answer.text) : j.answer.text) : '';
-  mvText = `[${word}] ${j.from === 'me' ? '나' : nameOf(j.from)} → ${nameOf(j.to)}\n\n지시:\n${j.full}${ans ? `\n\n${j.answer.type === 'send' ? '보고' : '답'}:\n${ans}` : ''}`;
-  $('mvWho').textContent = `${word} · ${j.from === 'me' ? '나' : nameOf(j.from)} → ${nameOf(j.to)}`;
-  $('mvMeta').textContent = `지시 ${when(j.ts)} · 받음 ${when(j.got)} · 끝남 ${when(j.done)}`;
+  mvText = T`[${word}] ${j.from === 'me' ? T('나') : nameOf(j.from)} → ${nameOf(j.to)}\n\n지시:\n${j.full}${ans ? `\n\n${j.answer.type === 'send' ? T('보고') : T('답')}:\n${ans}` : ''}`;
+  $('mvWho').textContent = `${word} · ${j.from === 'me' ? T('나') : nameOf(j.from)} → ${nameOf(j.to)}`;
+  $('mvMeta').textContent = T`지시 ${when(j.ts)} · 받음 ${when(j.got)} · 끝남 ${when(j.done)}`;
   const sec = (h, t) => { const sa = splitAtt(t); return `<h3 class="mv-sec">${h}</h3>${md(sa.body)}${attHtml(sa.atts)}`; };
-  $('mvBody').innerHTML = sec('지시', j.full) + (ans ? sec(j.answer.type === 'send' ? '보고' : '답', ans) : `<p class="mv-none">${j.st === 'done' ? '답 글은 따로 없이 끝났어요(받는 쪽이 일을 마치고 쉼).' : '아직 답이 없어요.'}</p>`);
+  $('mvBody').innerHTML = sec(T('지시'), j.full) + (ans ? sec(j.answer.type === 'send' ? T('보고') : T('답'), ans) : `<p class="mv-none">${j.st === 'done' ? T('답 글은 따로 없이 끝났어요(받는 쪽이 일을 마치고 쉼).') : T('아직 답이 없어요.')}</p>`);
   $('mvJump').hidden = false; $('mvJump').dataset.id = j.id;
   // 추가 요청: 그 일을 받은 에이전트에게(허브 지시와 같은 길, ref = 원래 일). 보낸 것은 아래에 쌓임
-  const t = sessions.get(j.to), why = !t ? '허브에 없는 세션이라 보낼 수 없어요' : isHidden(j.to) ? '숨긴 세션이라 보낼 수 없어요' : t.state === 'offline' ? '끊긴 세션이라 보낼 수 없어요(그 세션을 다시 켜야 함)' : '';
+  const t = sessions.get(j.to), why = !t ? T('허브에 없는 세션이라 보낼 수 없어요') : isHidden(j.to) ? T('숨긴 세션이라 보낼 수 없어요') : t.state === 'offline' ? T('끊긴 세션이라 보낼 수 없어요(그 세션을 다시 켜야 함)') : '';
   renderFollow(j.id);
   $('mvAsk').hidden = false; $('mvAsk').dataset.id = j.id; $('mvAsk').dataset.to = j.to; $('mvAsk').dataset.sum = first(j.full).replace(/^\[[^\]]*\]\s*/, '').slice(0, 30);
-  $('mvAskTo').textContent = `${nameOf(j.to)}에게 추가 요청`;
+  $('mvAskTo').textContent = T`${nameOf(j.to)}에게 추가 요청`;
   $('mvAskWhy').textContent = why; $('mvAskWhy').hidden = !why;
   $('mvAsk').querySelectorAll('textarea, button, input').forEach((x) => (x.disabled = !!why));
   mvAtt = []; renderMvAtt(); $('mvAskText').value = ''; $('mvAskNote').textContent = '';
@@ -1487,13 +1487,13 @@ function openJob(id) {
 function renderFollow(id) {
   const j = buildJobs().find((x) => x.id === +id); if (!j) return;
   $('mvFollow').innerHTML = j.upList.map((u) => {
-    const st = u.ans ? ['ok', `답함 ${clock(u.ans.ts)}`] : u.got ? ['got', `받음 ${clock(u.got)} · 답 기다리는 중`] : ['wait', sessions.get(j.to)?.state === 'asleep' ? '아직 안 받아 감 · 깨우는 중' : '받음 확인 중…'];
+    const st = u.ans ? ['ok', T`답함 ${clock(u.ans.ts)}`] : u.got ? ['got', T`받음 ${clock(u.got)} · 답 기다리는 중`] : ['wait', sessions.get(j.to)?.state === 'asleep' ? T('아직 안 받아 감 · 깨우는 중') : T('받음 확인 중…')];
     const ans = u.ans ? `<div class="fu-ans"><b>${esc(nameOf(j.to))}</b>${md(u.ans.text || '')}</div>` : '';
     return `<li><time>${clock(u.ev.ts)} <span class="fu-st ${st[0]}">${st[1]}</span></time>${md(u.ev.text.replace(/^\[추가 요청:[^\]]*\]\s*/, ''))}${ans}</li>`;
   }).join('');
 }
 let mvAtt = [];
-function renderMvAtt() { $('mvAskFiles').innerHTML = mvAtt.map((f, i) => `<li>${esc(f.name)} <small>${size(f.size)}</small><button type="button" data-i="${i}" aria-label="빼기">×</button></li>`).join(''); }
+function renderMvAtt() { $('mvAskFiles').innerHTML = mvAtt.map((f, i) => `<li>${esc(f.name)} <small>${size(f.size)}</small><button type="button" data-i="${i}" aria-label="${T('빼기')}">×</button></li>`).join(''); }
 $('mvAskFiles').onclick = (ev) => { const b = ev.target.closest('button[data-i]'); if (b) { mvAtt.splice(+b.dataset.i, 1); renderMvAtt(); } };
 $('mvAskPick').onchange = () => { mvAtt.push(...$('mvAskPick').files); $('mvAskPick').value = ''; renderMvAtt(); };
 async function sendFollow(body) {
@@ -1505,23 +1505,23 @@ async function sendFollow(body) {
       const day = new Date().toLocaleDateString('sv-SE'), lines = [];
       for (const [i, file] of mvAtt.entries()) {
         const p = `첨부/${day}/${Math.random().toString(36).slice(2, 6)}-${file.name.replace(/[\\/]/g, '_')}`;
-        await putFile(p, file, (v) => (note.textContent = `첨부 올리는 중 ${i + 1}/${mvAtt.length} · ${v}%`));
+        await putFile(p, file, (v) => (note.textContent = T`첨부 올리는 중 ${i + 1}/${mvAtt.length} · ${v}%`));
         lines.push(`[첨부] ${p} (${size(file.size)})`);
       }
       text = `${text || '(첨부만 보냄)'}\n\n${lines.join('\n')}`;
     }
     const r = await api('ask', { method: 'POST', body: JSON.stringify({ to, ref: id, text: `[추가 요청: ${f.dataset.sum}] ${text}` }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || '보내지 못했습니다');
-    note.textContent = d.asleep ? '보냈어요. 대기가 끊긴 세션이라 PM에게 깨우기를 부탁했어요.' : d.waiting ? '보냈어요 — 받음 확인 중(지금 하던 걸 끝내면 받아요)' : '보냈어요 — 바로 받아 갔어요'; // 그 뒤 받음·답함은 위 목록에
+    if (!r.ok) throw new Error(S(d.error) || T('보내지 못했습니다'));
+    note.textContent = d.asleep ? T('보냈어요. 대기가 끊긴 세션이라 PM에게 깨우기를 부탁했어요.') : d.waiting ? T('보냈어요 — 받음 확인 중(지금 하던 걸 끝내면 받아요)') : T('보냈어요 — 바로 받아 갔어요'); // 그 뒤 받음·답함은 위 목록에
     $('mvAskText').value = ''; mvAtt = []; renderMvAtt();
   } catch (e) { note.textContent = e.message; }
   f.querySelectorAll('button').forEach((x) => (x.disabled = false));
 }
 $('mvAsk').onsubmit = (ev) => { ev.preventDefault(); sendFollow($('mvAskText').value); };
 $('mvAskText').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); sendFollow($('mvAskText').value); } };
-$('mvPoke').onclick = () => sendFollow('어디까지 됐는지 한 줄로 알려 주세요.');
-$('mvStop').onclick = () => { if (confirm(`${nameOf($('mvAsk').dataset.to)}에게 이 일을 멈추라고 보낼까요?`)) sendFollow('이 일은 멈춰 주세요. 하던 데까지 한 줄로 알려 주고, 더 진행하지 마세요.'); };
+$('mvPoke').onclick = () => sendFollow(T('어디까지 됐는지 한 줄로 알려 주세요.'));
+$('mvStop').onclick = () => { if (confirm(T`${nameOf($('mvAsk').dataset.to)}에게 이 일을 멈추라고 보낼까요?`)) sendFollow(T('이 일은 멈춰 주세요. 하던 데까지 한 줄로 알려 주고, 더 진행하지 마세요.')); };
 function jumpToChat(id) {
   if ($('app').dataset.tab !== 'board') setTab('chat'); setSide('chat');
   requestAnimationFrame(() => { const el = $('chatList').querySelector(`[data-id="${id}"]`)?.closest('li') || $('chatList').querySelector(`[data-id="${id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.remove('spot'); void el.offsetWidth; el.classList.add('spot'); } });
@@ -1559,19 +1559,19 @@ async function loadTools() {
   const r = await api('tools').catch(() => null); if (!r?.ok) return;
   tools = (await r.json()).tools; renderTools();
 }
-const toolTarget = (t) => (t.target && sessions.has(t.target) ? label(sessions.get(t.target)) : t.target ? '(지금 없는 세션)' : '');
+const toolTarget = (t) => (t.target && sessions.has(t.target) ? label(sessions.get(t.target)) : t.target ? T('(지금 없는 세션)') : '');
 function renderTools() {
   const q = $('toolFind').value.trim().toLowerCase(), open = $('toolsList').querySelector('.ag.open')?.dataset.id;
   const list = tools.filter((t) => !q || [t.name, t.desc, t.how].some((x) => (x || '').toLowerCase().includes(q)));
-  $('toolsBtn').textContent = `도구 ${tools.length} ▾`;
+  $('toolsBtn').textContent = T`도구 ${tools.length} ▾`;
   $('toolsList').innerHTML = list.length ? list.map((t) => `<li class="ag${String(t.id) === open ? ' open' : ''}" data-id="${t.id}"><button type="button">
     <span class="tool-ic" aria-hidden="true">⚒</span><span class="ag-main"><b>@${esc(t.name)}</b>${t.desc ? `<span class="ag-desc">${esc(t.desc)}</span>` : ''}</span>
     <span class="ag-meta">${esc(toolTarget(t))}<br>${ago(t.ts)}</span></button>
-    <div class="ag-act"${String(t.id) === open ? '' : ' hidden'}><button type="button" data-tl="use" class="primary">대화에서 쓰기</button><button type="button" data-tl="edit">고치기</button><button type="button" data-tl="del">지우기</button></div></li>`).join('')
-    : `<li class="empty">${q ? '찾는 도구가 없습니다' : '아직 도구가 없습니다. + 도구 추가로 쓰는 법·명령을 적어 두세요'}</li>`;
+    <div class="ag-act"${String(t.id) === open ? '' : ' hidden'}><button type="button" data-tl="use" class="primary">${T('대화에서 쓰기')}</button><button type="button" data-tl="edit">${T('고치기')}</button><button type="button" data-tl="del">${T('지우기')}</button></div></li>`).join('')
+    : `<li class="empty">${q ? T('찾는 도구가 없습니다') : T('아직 도구가 없습니다. + 도구 추가로 쓰는 법·명령을 적어 두세요')}</li>`;
   $('askTool').hidden = !tools.length;
   const cur = $('askTool').value;
-  $('askTool').innerHTML = '<option value="">도구 쓰기…</option>' + tools.map((t) => `<option value="${t.id}">@${esc(t.name)}</option>`).join('');
+  $('askTool').innerHTML = `<option value="">${T('도구 쓰기…')}</option>` + tools.map((t) => `<option value="${t.id}">@${esc(t.name)}</option>`).join('');
   $('askTool').value = tools.some((t) => String(t.id) === cur) ? cur : '';
 }
 // 보낼 때 붙일 도구: 고른 것 + 글 안의 @이름(긴 이름부터, 같은 도구는 한 번)
@@ -1580,7 +1580,7 @@ function toolsIn(text) {
   for (const t of [...tools].sort((a, b) => b.name.length - a.name.length)) if (!out.includes(t) && new RegExp(`(^|\\s)@${t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[\\s,.!?])`).test(text)) out.push(t);
   return out;
 }
-const toolBlock = (t) => [`[도구 @${t.name}] 이 도구를 참고해서 진행하세요.`, t.desc && `설명: ${t.desc}`, t.how && `쓰는 법:\n${t.how}`, t.example && `명령 예시:\n${t.example}`, t.links && `관련 파일·링크:\n${t.links}`].filter(Boolean).join('\n');
+const toolBlock = (t) => [T`[도구 @${t.name}] 이 도구를 참고해서 진행하세요.`, t.desc && T`설명: ${t.desc}`, t.how && T`쓰는 법:\n${t.how}`, t.example && T`명령 예시:\n${t.example}`, t.links && T`관련 파일·링크:\n${t.links}`].filter(Boolean).join('\n');
 function useTool(t) {
   $('askTool').value = String(t.id);
   if (t.target && sessions.has(t.target)) pickTarget(t.target); else { setTab('chat'); $('askText').focus(); }
@@ -1604,9 +1604,9 @@ $('toolsPanel').addEventListener('click', async (ev) => {
   if (act === 'use') { toolsShow(false); return useTool(t); }
   if (act === 'edit') return editTool(t);
   if (act === 'del') {
-    if (!confirm(`@${t.name} 도구를 지울까요?`)) return;
+    if (!confirm(T`@${t.name} 도구를 지울까요?`)) return;
     const r = await api(`tools/${t.id}`, { method: 'DELETE' }).catch(() => null);
-    return r?.ok ? loadTools() : alert('지우지 못했습니다');
+    return r?.ok ? loadTools() : alert(T('지우지 못했습니다'));
   }
   const was = li.classList.contains('open');
   $('toolsList').querySelectorAll('.ag.open').forEach((x) => { x.classList.remove('open'); x.querySelector('.ag-act').hidden = true; });
@@ -1615,11 +1615,11 @@ $('toolsPanel').addEventListener('click', async (ev) => {
 let toolEditing = null;
 function editTool(t) {
   toolEditing = t?.id || null;
-  $('toolDlgTitle').textContent = t ? `@${t.name} 고치기` : '도구 추가';
+  $('toolDlgTitle').textContent = t ? T`@${t.name} 고치기` : T('도구 추가');
   $('tlName').value = t?.name || ''; $('tlDesc').value = t?.desc || ''; $('tlHow').value = t?.how || ''; $('tlEx').value = t?.example || ''; $('tlLinks').value = t?.links || '';
   const ss = [...sessions.values()].filter((s) => !isHidden(s.key) || s.key === t?.target).sort((a, b) => isPM(b) - isPM(a) || label(a).localeCompare(label(b), 'ko'));
-  $('tlTarget').innerHTML = '<option value="">정하지 않음(지금 고른 세션으로)</option>' + ss.map((s) => `<option value="${esc(s.key)}">${isPM(s) ? 'PM · ' : ''}${esc(label(s))} · ${esc(s.machine)}</option>`).join('')
-    + (t?.target && !sessions.has(t.target) ? `<option value="${esc(t.target)}">(지금 없는 세션) ${esc(t.target)}</option>` : '');
+  $('tlTarget').innerHTML = `<option value="">${T('정하지 않음(지금 고른 세션으로)')}</option>` + ss.map((s) => `<option value="${esc(s.key)}">${isPM(s) ? 'PM · ' : ''}${esc(label(s))} · ${esc(s.machine)}</option>`).join('')
+    + (t?.target && !sessions.has(t.target) ? `<option value="${esc(t.target)}">${T`(지금 없는 세션) ${esc(t.target)}`}</option>` : '');
   $('tlTarget').value = t?.target || '';
   $('toolNote').textContent = '';
   $('toolDlg').showModal(); $('tlName').focus();
@@ -1629,9 +1629,9 @@ const SECRETY = /(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{
 $('toolForm').onsubmit = async (ev) => {
   ev.preventDefault();
   const body = { id: toolEditing, name: $('tlName').value, desc: $('tlDesc').value, how: $('tlHow').value, example: $('tlEx').value, links: $('tlLinks').value, target: $('tlTarget').value };
-  if (SECRETY.test([body.how, body.example, body.links, body.desc].join('\n')) && !confirm('비밀값(키·비밀번호·토큰)처럼 보이는 글이 있어요. 세션에 그대로 전달됩니다. 그래도 저장할까요?')) return;
+  if (SECRETY.test([body.how, body.example, body.links, body.desc].join('\n')) && !confirm(T('비밀값(키·비밀번호·토큰)처럼 보이는 글이 있어요. 세션에 그대로 전달됩니다. 그래도 저장할까요?'))) return;
   const r = await api('tools', { method: 'POST', body: JSON.stringify(body) }).catch(() => null);
-  if (!r?.ok) { $('toolNote').textContent = r ? (await r.json().catch(() => ({}))).error || '저장하지 못했습니다' : '서버에 연결되지 않습니다'; return; }
+  if (!r?.ok) { $('toolNote').textContent = r ? S((await r.json().catch(() => ({}))).error) || T('저장하지 못했습니다') : T('서버에 연결되지 않습니다'); return; }
   $('toolDlg').close(); loadTools();
 };
 $('tlCancel').onclick = () => $('toolDlg').close();
@@ -1653,16 +1653,16 @@ function dupIds() {
   dupCache = { sig, set }; return set;
 }
 // "@task T12 → 받는세션 | 우선:높음 / 목표 / 완료조건 / 보고", "@done|@block|@ask T12 | 결과 | 위치 | 남은 것" → 사람이 읽기 쉬운 카드
-const PROTO = /^\s*@(task|done|block|ask)\s+T(\d+)\b\s*(.*)$/i, PROTO_WORD = { task: '맡김', done: '끝남', block: '막힘', ask: '질문' };
+const PROTO = /^\s*@(task|done|block|ask)\s+T(\d+)\b\s*(.*)$/i, PROTO_WORD = { task: T('맡김'), done: T('끝남'), block: T('막힘'), ask: T('질문') };
 function protoParts(m) {
   const op = m[1].toLowerCase();
   if (op === 'task') {
     const [to, ...f] = m[3].replace(/^\s*(→|->)\s*/, '').split('|'), rest = f.join('|').trim();
-    const lab = ['우선', '목표', '완료 조건', '보고'];
-    return { op, to: to.trim(), rows: (rest ? rest.split(/\s+\/\s+/) : []).map((x, i) => [lab[i] || '메모', x.replace(/^우선\s*[:：]\s*/, '').trim()]) };
+    const lab = [T('우선'), T('목표'), T('완료 조건'), T('보고')];
+    return { op, to: to.trim(), rows: (rest ? rest.split(/\s+\/\s+/) : []).map((x, i) => [lab[i] || T('메모'), x.replace(/^우선\s*[:：]\s*/, '').trim()]) };
   }
   const f = m[3].replace(/^\s*\|\s*/, '').split(/\s*\|\s*/);
-  return { op, rows: [[op === 'ask' ? '질문' : '결과', f[0]], ['위치', f[1]], ['남은 것', f[2]]].filter((r) => r[1]) };
+  return { op, rows: [[op === 'ask' ? T('질문') : T('결과'), f[0]], [T('위치'), f[1]], [T('남은 것'), f[2]]].filter((r) => r[1]) };
 }
 function protoHtml(text) {
   const cards = [], rest = [];
@@ -1681,16 +1681,16 @@ let taskRows = [], scards = {}, tasksSeen = 0;
 try { tasksSeen = +localStorage.getItem('tasksSeen') || 0; } catch {}
 async function loadTasks() { const r = await api('tasks').catch(() => null); if (!r?.ok) return; taskRows = (await r.json()).tasks; renderTasks(); }
 async function loadCards() { const r = await api('cards').catch(() => null); if (!r?.ok) return; scards = (await r.json()).cards; }
-const TASK_WORD = { todo: '할 것', doing: '하는 중', block: '막힘', done: '끝남' };
+const TASK_WORD = { todo: T('할 것'), doing: T('하는 중'), block: T('막힘'), done: T('끝남') };
 function renderTasks() {
   const fresh = taskRows.filter((t) => t.updated > tasksSeen && t.by !== '나').length;
   document.querySelectorAll('[data-task-count]').forEach((b) => (b.textContent = fresh || ''));
-  const owner = (t) => (t.owner && sessions.has(t.owner) ? nameOf(t.owner) : t.owner_name || '담당 없음');
+  const owner = (t) => (t.owner && sessions.has(t.owner) ? nameOf(t.owner) : t.owner_name || T('담당 없음'));
   const row = (t) => `<li class="tk ${t.state}${t.updated > tasksSeen ? ' fresh' : ''}" data-id="${t.id}"><div class="tk-head"><b>T${t.id}</b><span class="tk-st ${t.state}">${TASK_WORD[t.state] || esc(t.state)}</span><span class="tk-who">${esc(owner(t))}</span><time>${ago(t.updated)}</time></div>
-    <div class="tk-title">${esc(t.title)}</div>${[['완료 조건', t.done_when], ['결과', t.result], ['위치', t.paths]].filter((x) => x[1]).map(([k, v]) => `<div class="tk-f"><span>${k}</span>${esc(v)}</div>`).join('')}</li>`;
+    <div class="tk-title">${esc(t.title)}</div>${[[T('완료 조건'), t.done_when], [T('결과'), t.result], [T('위치'), t.paths]].filter((x) => x[1]).map(([k, v]) => `<div class="tk-f"><span>${k}</span>${esc(S(v))}</div>`).join('')}</li>`;
   const html = ['block', 'doing', 'todo', 'done'].map((st) => { const l = taskRows.filter((t) => t.state === st); return l.length ? `<li class="tk-sep">${TASK_WORD[st]} ${l.length}</li>${l.map(row).join('')}` : ''; }).join('');
-  $('taskList').innerHTML = html || '<li class="empty">세션 작업이 없습니다. 세션이 <code>sh ~/.claude/hub-task.sh new "제목"</code>으로 만들거나, 메시지에 <code>@task T번호 → 세션</code>을 쓰면 여기에 뜹니다.</li>';
-  $('taskFresh').textContent = fresh ? `마지막으로 본 뒤 바뀐 것 ${fresh}개` : '';
+  $('taskList').innerHTML = html || `<li class="empty">${T('세션 작업이 없습니다. 세션이')} <code>${T('sh ~/.claude/hub-task.sh new "제목"')}</code>${T('으로 만들거나, 메시지에')} <code>${T('@task T번호 → 세션')}</code>${T('을 쓰면 여기에 뜹니다.')}</li>`;
+  $('taskFresh').textContent = fresh ? T`마지막으로 본 뒤 바뀐 것 ${fresh}개` : '';
 }
 function seeTasks() { tasksSeen = Date.now(); try { localStorage.setItem('tasksSeen', String(tasksSeen)); } catch {} setTimeout(renderTasks, 4000); } // 4초 동안은 새로 바뀐 줄을 강조해 보여 줌
 function jumpTask(id) { setTab('tasks'); requestAnimationFrame(() => { const li = $('taskList').querySelector(`li[data-id="${id}"]`); if (li) { li.scrollIntoView({ block: 'center' }); li.classList.remove('flash'); void li.offsetWidth; li.classList.add('flash'); } }); }
@@ -1701,13 +1701,13 @@ const ctxMax = (s) => (/\[1m\]/i.test(s.model || '') ? 1e6 : 200e3);
 function ctxBar(s, act) {
   if (!s?.ctx) return '';
   const max = ctxMax(s), pct = Math.min(100, Math.round((s.ctx / max) * 100)), warn = pct >= 75;
-  return `<div class="ctx${warn ? ' warn' : ''}" title="대화 길이(컨텍스트) ${tokFmt(s.ctx)} / ${tokFmt(max)}"><span class="ctx-bar"><i style="width:${pct}%"></i></span><small>대화 ${pct}%</small>${warn && act ? `<button type="button" ${act}="refresh" class="link-btn">요약해서 새로 시작할까요?</button>` : ''}</div>`;
+  return `<div class="ctx${warn ? ' warn' : ''}" title="${T`대화 길이(컨텍스트) ${tokFmt(s.ctx)} / ${tokFmt(max)}`}"><span class="ctx-bar"><i style="width:${pct}%"></i></span><small>${T`대화 ${pct}%`}</small>${warn && act ? `<button type="button" ${act}="refresh" class="link-btn">${T('요약해서 새로 시작할까요?')}</button>` : ''}</div>`;
 }
-const cardHtml = (k) => { const c = scards[k]; if (!c) return ''; const rows = [['지금', c.now], ['정한 것', c.decided], ['남은 일', c.todo], ['중요 파일', c.files]].filter((r) => r[1]); return rows.length ? `<div class="scard"><b>세션 카드</b> <small>${ago(c.ts)}</small>${rows.map(([a, b]) => `<div class="proto-r"><span>${a}</span>${esc(b)}</div>`).join('')}</div>` : ''; };
+const cardHtml = (k) => { const c = scards[k]; if (!c) return ''; const rows = [[T('지금'), c.now], [T('정한 것'), c.decided], [T('남은 일'), c.todo], [T('중요 파일'), c.files]].filter((r) => r[1]); return rows.length ? `<div class="scard"><b>${T('세션 카드')}</b> <small>${ago(c.ts)}</small>${rows.map(([a, b]) => `<div class="proto-r"><span>${a}</span>${esc(b)}</div>`).join('')}</div>` : ''; };
 async function refreshSession(k) {
   const s = sessions.get(k); if (!s) return;
-  if (!confirm(`${label(s)}을(를) 정리하고 새로 시작할까요?\n\n1) 그 세션이 세션 카드(지금 하는 일·정한 것·남은 일·중요 파일)를 최신으로 고칩니다.\n2) 같은 이름·폴더로 새 세션을 띄워 카드를 넘깁니다.\n3) 옛 세션은 30초 뒤 멈춥니다(대화 기록은 남음).`)) return;
+  if (!confirm(T`${label(s)}을(를) 정리하고 새로 시작할까요?\n\n1) 그 세션이 세션 카드(지금 하는 일·정한 것·남은 일·중요 파일)를 최신으로 고칩니다.\n2) 같은 이름·폴더로 새 세션을 띄워 카드를 넘깁니다.\n3) 옛 세션은 30초 뒤 멈춥니다(대화 기록은 남음).`)) return;
   const r = await api('refresh', { method: 'POST', body: JSON.stringify({ key: k }) }).catch(() => null);
   const d = r ? await r.json().catch(() => ({})) : {};
-  alert(!r?.ok ? d.error || '보내지 못했습니다' : d.waiting ? `요청을 쌓아 뒀어요. 세션이 지금 일을 끝내면 시작합니다${d.waker ? ` (대기 끊김이라 ${d.waker}에게 깨우기 부탁)` : ''}.` : '요청을 보냈어요. 새 세션이 뜨면 이 카드가 그쪽으로 바뀝니다.');
+  alert(!r?.ok ? S(d.error) || T('보내지 못했습니다') : d.waiting ? T`요청을 쌓아 뒀어요. 세션이 지금 일을 끝내면 시작합니다${d.waker ? T` (대기 끊김이라 ${d.waker}에게 깨우기 부탁)` : ''}.` : T('요청을 보냈어요. 새 세션이 뜨면 이 카드가 그쪽으로 바뀝니다.'));
 }
