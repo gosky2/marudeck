@@ -11,6 +11,9 @@
 - Default `model` / `effort` per role in `roles/roles.json`, applied by `session add` and `wake`; `role add --model --effort`.
 - Role rules for the work board and message format (`roles/_base.md`, `roles/pm.md`), docs/tasks.md.
 
+### Security
+- The hook and helper scripts passed the hub token as a curl argument, so other local accounts on the same machine could read it with `ps`. It now goes through `~/.claude/.hub-auth` (mode 600). Run the join command again on each machine to get the new scripts, and rotate the token if other people have accounts there.
+
 ## [0.1.0] - 2026-11-24
 
 First public cut, generalized from a private single-user hub.

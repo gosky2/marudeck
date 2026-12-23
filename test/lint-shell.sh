@@ -11,4 +11,6 @@ done
 if [ -n "$CHECK_BASH32" ] && command -v docker >/dev/null 2>&1; then
   for f in *.sh; do docker run --rm -v "$PWD:/w:ro" bash:3.2 bash -n "/w/$f"; done
 fi
+# Tokens must not be passed as curl arguments: other local users can read them with ps.
+if grep -n -e '-H "Authorization' *.sh; then echo "token in a curl argument (use -K)" >&2; exit 1; fi
 echo "shell scripts ok"

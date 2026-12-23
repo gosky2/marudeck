@@ -13,13 +13,16 @@
 set -e
 [ -f "$HOME/.claude/ai-hub.env" ] && . "$HOME/.claude/ai-hub.env"
 [ -n "$AI_HUB_TOKEN" ] || { echo "~/.claude/ai-hub.env에 AI_HUB_TOKEN이 없습니다(docs/hooks.md 2번)" >&2; exit 1; }
+# 토큰을 curl 인자로 주면 이 컴퓨터의 다른 계정이 ps로 볼 수 있음 → 나만 읽는(600) 파일로 넘김(표준 입력은 본문이 씀). ai-hub.env가 바뀌면 다시 씀
+AUTH="$HOME/.claude/.hub-auth"; AL="header = \"Authorization: Bearer $AI_HUB_TOKEN\""
+[ "$(cat "$AUTH" 2>/dev/null)" = "$AL" ] || (umask 077; printf '%s\n' "$AL" > "$AUTH.$$" && mv -f "$AUTH.$$" "$AUTH")
 API="${AI_HUB_URL:-http://localhost:4200}/api/todos"
 M="${AI_HUB_MACHINE:-$(hostname)}"
 # 한글은 curl 인자로 넘기지 않음: 윈도우 Git Bash의 curl은 인자 속 한글을 cp949로 바꿔 보냄 → 본문은 stdin(@-), 기기 이름 헤더는 %XX로
 MH=$(printf '%s' "$M" | od -An -tx1 -v | tr -d ' \n' | sed 's/\(..\)/%\1/g')
 # JSON 문자열로(따옴표·역슬래시·줄바꿈·탭)
 js() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g' | awk 'BEGIN{ORS=""} NR>1{print "\\n"} {print}'; }
-post() { curl -f -sS -X POST -H "Authorization: Bearer $AI_HUB_TOKEN" -H "X-Hub-Machine: $MH" -H "Content-Type: application/json; charset=utf-8" --data-binary @- "$1"; echo; }
+post() { curl -f -sS -X POST -K "$AUTH" -H "X-Hub-Machine: $MH" -H "Content-Type: application/json; charset=utf-8" --data-binary @- "$1"; echo; }
 case "$1" in
   add)
     shift; K=
@@ -29,6 +32,6 @@ case "$1" in
   kind) printf '{"kind":"%s"}' "$3" | post "$API/$2/kind" ;;
   drop) printf '{}' | post "$API/$2/drop" ;;
   check) printf '{"check":"%s"}' "$(js "$3")" | post "$API/$2/check" ;;
-  ls) curl -f -sS -H "Authorization: Bearer $AI_HUB_TOKEN" "$API?txt=1" ;;
+  ls) curl -f -sS -K "$AUTH" "$API?txt=1" ;;
   *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

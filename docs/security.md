@@ -22,6 +22,7 @@
 
 - `.env`(허브): `VIEW_PASSWORD`, `EVENT_TOKEN`, `COOKIE_SECRET`. `aihub init`이 무작위로 만들고 600 권한으로 씁니다. git에 넣지 않습니다(`.gitignore`).
 - `~/.claude/ai-hub.env`(각 컴퓨터): 그 컴퓨터 토큰. 600 권한.
+- `~/.claude/.hub-auth`(각 컴퓨터): 스크립트가 curl에 토큰을 넘기는 파일(명령 인자로 주면 `ps`에 보임). 600 권한, ai-hub.env에서 자동으로 만듦.
 - 화면·응답·로그·문서에 토큰을 찍지 않습니다(`join.sh`도 화면에 안 찍음).
 - 저장소는 CI에서 gitleaks로 비밀값을 검사합니다.
 

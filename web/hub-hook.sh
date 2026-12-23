@@ -5,6 +5,9 @@
 #   sh hub-hook.sh wait  : asyncRewake hook. 허브에서 이 세션에 보낸 지시를 기다렸다가 받으면 exit 2로 세션을 깨움
 [ -f "$HOME/.claude/ai-hub.env" ] && . "$HOME/.claude/ai-hub.env"
 [ -n "$AI_HUB_TOKEN" ] || exit 0
+# 토큰을 curl 인자로 주면 이 컴퓨터의 다른 계정이 ps로 볼 수 있음 → 나만 읽는(600) 파일로 넘김(표준 입력은 본문이 씀). ai-hub.env가 바뀌면 다시 씀
+AUTH="$HOME/.claude/.hub-auth"; AL="header = \"Authorization: Bearer $AI_HUB_TOKEN\""
+[ "$(cat "$AUTH" 2>/dev/null)" = "$AL" ] || (umask 077; printf '%s\n' "$AL" > "$AUTH.$$" && mv -f "$AUTH.$$" "$AUTH")
 URL="${AI_HUB_URL:-http://localhost:4200}"
 M="${AI_HUB_MACHINE:-$(hostname)}"
 MH=$(printf '%s' "$M" | od -An -tx1 -v | tr -d ' \n' | sed 's/\(..\)/%\1/g') # 기기 이름 헤더는 %XX로(윈도우 curl이 인자 속 한글을 cp949로 바꿔서)
@@ -15,7 +18,7 @@ if [ "$1" = desc ]; then
   D=$(printf '%s' "$2" | tr '\n' ' ' | sed 's/\\/\\\\/g; s/"/\\"/g')
   SID=$(printf '%s' "${3:-${CLAUDE_CODE_SESSION_ID:-}}" | tr -cd 'A-Za-z0-9-')
   SJ=; [ -n "$SID" ] && SJ=",\"session\":\"$SID\""
-  printf '{"desc":"%s"%s}' "$D" "$SJ" | curl -fsS -m 10 -X POST -H "Authorization: Bearer $AI_HUB_TOKEN" -H "X-Hub-Machine: $MH" -H 'Content-Type: application/json; charset=utf-8' --data-binary @- "$URL/api/desc"
+  printf '{"desc":"%s"%s}' "$D" "$SJ" | curl -fsS -m 10 -X POST -K "$AUTH" -H "X-Hub-Machine: $MH" -H 'Content-Type: application/json; charset=utf-8' --data-binary @- "$URL/api/desc"
   echo; exit 0
 fi
 IN=$(cat)
@@ -35,7 +38,7 @@ fetch_attachments() {
     esac
     dest="$HOME/.claude/hub-inbox/$p"; mkdir -p "$(dirname "$dest")"
     q=$(printf '%s' "$p" | od -An -tx1 -v | tr -d ' \n' | sed 's/\(..\)/%\1/g; s/%2f/\//g')
-    if curl -sf -m 300 -H "Authorization: Bearer $AI_HUB_TOKEN" -o "$dest" "$URL/api/files/$q"; then
+    if curl -sf -m 300 -K "$AUTH" -o "$dest" "$URL/api/files/$q"; then
       if command -v cygpath >/dev/null 2>&1; then dest=$(cygpath -w "$dest"); fi # 윈도우: Read가 읽는 C:\… 경로로
       printf '  → 받아 둠: %s (Read로 열어 보세요)\n' "$dest"
     else
@@ -59,7 +62,7 @@ if [ "$1" = wait ]; then
     last=$(cat "$C" 2>/dev/null); case "$last" in ''|*[!0-9]*) last=0;; esac
     [ $(( $(date +%s) - last )) -lt 300 ] && return 0
     date +%s > "$C"
-    curl -sf -m 10 -H "Authorization: Bearer $AI_HUB_TOKEN" -H "X-Hub-Machine: $MH" "$URL/api/todos/checks" | while IFS='	' read -r id chk; do
+    curl -sf -m 10 -K "$AUTH" -H "X-Hub-Machine: $MH" "$URL/api/todos/checks" | while IFS='	' read -r id chk; do
       [ -n "$id" ] || continue
       ok=1
       case "$chk" in
@@ -68,7 +71,7 @@ if [ "$1" = wait ]; then
           [ "$r" != "$f" ] && [ -n "$t" ] && [ -f "$f" ] && grep -qF -- "$t" "$f" 2>/dev/null && ok=0 ;;
       esac
       if [ $ok -eq 0 ]; then
-        printf '{"note":"자동 확인: 이미 해결됨"}' | curl -sf -m 10 -X POST -H "Authorization: Bearer $AI_HUB_TOKEN" -H 'Content-Type: application/json; charset=utf-8' --data-binary @- "$URL/api/todos/$id/drop" >/dev/null || true
+        printf '{"note":"자동 확인: 이미 해결됨"}' | curl -sf -m 10 -X POST -K "$AUTH" -H 'Content-Type: application/json; charset=utf-8' --data-binary @- "$URL/api/todos/$id/drop" >/dev/null || true
       fi
     done
   }
@@ -76,7 +79,7 @@ if [ "$1" = wait ]; then
   end=$(( $(date +%s) + ${AI_HUB_WAIT_SECS:-86000} ))
   while [ "$(date +%s)" -lt "$end" ]; do
     checks
-    R=$(curl -sf -m 60 -H "Authorization: Bearer $AI_HUB_TOKEN" -H "X-Hub-Machine: $MH" "$URL/api/inbox?session=$S") || { sleep 15; continue; }
+    R=$(curl -sf -m 60 -K "$AUTH" -H "X-Hub-Machine: $MH" "$URL/api/inbox?session=$S") || { sleep 15; continue; }
     if [ -n "$R" ]; then
       rm -f "$L"
       R=$(printf '%s\n' "$R" | fetch_attachments)
@@ -129,7 +132,7 @@ if printf '%s' "$IN" | grep -q '"hook_event_name" *: *"SessionStart"'; then
   fi
 fi
 printf '%s' "$IN" | curl -s -m 3 -o /dev/null -X POST "$URL/api/hook" \
-  -H "Authorization: Bearer $AI_HUB_TOKEN" \
+  -K "$AUTH" \
   -H "X-Hub-Machine: $MH" \
   ${DH:+-H "X-Hub-Desc: $DH"} \
   -H "Content-Type: application/json; charset=utf-8" \

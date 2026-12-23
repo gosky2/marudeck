@@ -16,7 +16,7 @@ if [ -z "$M" ]; then printf '이 기기 이름(예: laptop, desktop, server2): '
 case "$M" in ''|*[\"\\]*) say "기기 이름이 비었거나 \" \\ 가 들어 있습니다"; exit 1;; esac
 
 # 1) 토큰
-if [ -n "${AI_HUB_TOKEN:-}" ] && curl -fs -o /dev/null -H "Authorization: Bearer $AI_HUB_TOKEN" "$URL/api/todos?txt=1"; then
+if [ -n "${AI_HUB_TOKEN:-}" ] && printf 'header = "Authorization: Bearer %s"\n' "$AI_HUB_TOKEN" | curl -fs -o /dev/null -K - "$URL/api/todos?txt=1"; then
   say "토큰 있음(허브에서 받아 줌) — 파일·훅만 맞춥니다"
 else
   # 본문은 stdin으로(윈도우 Git Bash curl은 인자 속 한글을 cp949로 바꿔 보냄)
@@ -95,6 +95,6 @@ fi
 
 # 4) 확인: 저장한 토큰으로 허브에 실제로 들어가지는지
 . "$D/ai-hub.env"
-if curl -fs -o /dev/null -H "Authorization: Bearer $AI_HUB_TOKEN" "$URL/api/todos?txt=1"; then say "허브 연결 확인됨"; else say "토큰으로 허브에 못 들어갑니다 — ~/.claude/ai-hub.env를 지우고 다시 실행하세요"; exit 1; fi
+if printf 'header = "Authorization: Bearer %s"\n' "$AI_HUB_TOKEN" | curl -fs -o /dev/null -K - "$URL/api/todos?txt=1"; then say "허브 연결 확인됨"; else say "토큰으로 허브에 못 들어갑니다 — ~/.claude/ai-hub.env를 지우고 다시 실행하세요"; exit 1; fi
 say ""
 say "끝. 이제 이 기기에서 새로 켜는 Claude 세션이 허브에 \"[$M] 폴더\" 이름으로 뜹니다(이미 켜진 세션은 다시 시작)."

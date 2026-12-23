@@ -213,7 +213,7 @@ function cmdHook(sub, opt) {
       const { settings, removed } = removeHooks(readJson(sf, {}));
       writeJson(sf, settings); out(`removed ${removed} hub hook entries from ${sf}`);
     }
-    for (const f of [...HOOK_FILES, 'ai-hub.env']) fs.rmSync(path.join(CLAUDE_DIR, f), { force: true });
+    for (const f of [...HOOK_FILES, 'ai-hub.env', '.hub-auth']) fs.rmSync(path.join(CLAUDE_DIR, f), { force: true });
     out('removed hub scripts and ai-hub.env');
   } else die('usage: aihub hook install [--machine NAME] | aihub hook uninstall');
 }

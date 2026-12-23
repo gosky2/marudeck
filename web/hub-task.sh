@@ -11,12 +11,15 @@
 set -e
 [ -f "$HOME/.claude/ai-hub.env" ] && . "$HOME/.claude/ai-hub.env"
 [ -n "$AI_HUB_TOKEN" ] || { echo "~/.claude/ai-hub.env에 AI_HUB_TOKEN이 없습니다" >&2; exit 1; }
+# 토큰을 curl 인자로 주면 이 컴퓨터의 다른 계정이 ps로 볼 수 있음 → 나만 읽는(600) 파일로 넘김(표준 입력은 본문이 씀). ai-hub.env가 바뀌면 다시 씀
+AUTH="$HOME/.claude/.hub-auth"; AL="header = \"Authorization: Bearer $AI_HUB_TOKEN\""
+[ "$(cat "$AUTH" 2>/dev/null)" = "$AL" ] || (umask 077; printf '%s\n' "$AL" > "$AUTH.$$" && mv -f "$AUTH.$$" "$AUTH")
 URL="${AI_HUB_URL:-http://localhost:4200}"
 M="${AI_HUB_MACHINE:-$(hostname)}"
 MH=$(printf '%s' "$M" | od -An -tx1 -v | tr -d ' \n' | sed 's/\(..\)/%\1/g') # 한글 헤더는 %XX(윈도우 curl cp949 문제)
 SID=$(printf '%s' "${CLAUDE_CODE_SESSION_ID:-}" | tr -cd 'A-Za-z0-9-')
 js() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g' | awk 'BEGIN{ORS=""} NR>1{print "\\n"} {print}'; }
-H() { curl -f -sS -H "Authorization: Bearer $AI_HUB_TOKEN" -H "X-Hub-Machine: $MH" ${SID:+-H "X-Hub-Session: $SID"} "$@"; }
+H() { curl -f -sS -K "$AUTH" -H "X-Hub-Machine: $MH" ${SID:+-H "X-Hub-Session: $SID"} "$@"; }
 post() { H -X POST -H "Content-Type: application/json; charset=utf-8" --data-binary @- "$URL$1"; echo; }
 # --이름 값 쌍을 JSON 조각으로(값이 빈 것도 보냄: 칸 비우기)
 opts() { o=; while [ $# -gt 0 ]; do case "$1" in --start) o="$o,\"start\":true";; --*) k=${1#--}; [ "$k" = to ] && k=owner; [ "$k" = when ] && k=done_when; o="$o,\"$k\":\"$(js "${2:-}")\""; shift;; esac; shift; done; printf '%s' "$o"; }

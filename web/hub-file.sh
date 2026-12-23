@@ -9,12 +9,15 @@
 set -e
 [ -f "$HOME/.claude/ai-hub.env" ] && . "$HOME/.claude/ai-hub.env"
 [ -n "$AI_HUB_TOKEN" ] || { echo "~/.claude/ai-hub.env에 AI_HUB_TOKEN이 없습니다(docs/hooks.md 2번)" >&2; exit 1; }
+# 토큰을 curl 인자로 주면 이 컴퓨터의 다른 계정이 ps로 볼 수 있음 → 나만 읽는(600) 파일로 넘김(표준 입력은 본문이 씀). ai-hub.env가 바뀌면 다시 씀
+AUTH="$HOME/.claude/.hub-auth"; AL="header = \"Authorization: Bearer $AI_HUB_TOKEN\""
+[ "$(cat "$AUTH" 2>/dev/null)" = "$AL" ] || (umask 077; printf '%s\n' "$AL" > "$AUTH.$$" && mv -f "$AUTH.$$" "$AUTH")
 API="${AI_HUB_URL:-http://localhost:4200}/api/files"
 M="${AI_HUB_MACHINE:-$(hostname)}"
 MH=$(printf '%s' "$M" | od -An -tx1 -v | tr -d ' \n' | sed 's/\(..\)/%\1/g') # 기기 이름 헤더는 %XX로(윈도우 curl이 인자 속 한글을 cp949로 바꿔서)
 # 경로를 %XX로(한글·빈칸), '/'는 그대로
 enc() { printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n' | sed 's/\(..\)/%\1/g; s/%2f/\//g'; }
-c() { curl -f -sS -H "Authorization: Bearer $AI_HUB_TOKEN" -H "X-Hub-Machine: $MH" "$@"; }
+c() { curl -f -sS -K "$AUTH" -H "X-Hub-Machine: $MH" "$@"; }
 
 case "$1" in
   put)
