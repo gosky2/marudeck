@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MaruDeck: 여러 코딩 세션을 한 화면에서</title>
 <meta name="description" content="내 컴퓨터나 서버에 설치해 Claude Code와 함께 쓰는 무료 도구. 여러 컴퓨터의 세션을 보고, 일을 맡기고, 승인하고, 파일을 나눕니다. MIT 오픈소스.">
-<meta name="theme-color" content="#1b1029">
+<meta name="theme-color" content="#0b0a1c">
 <meta property="og:title" content="MaruDeck: 여러 코딩 세션을 한 화면에서">
 <meta property="og:description" content="내 컴퓨터나 서버에 설치해 Claude Code와 함께 쓰는 무료 도구. 여러 컴퓨터의 세션을 보고, 일을 맡기고, 승인하고, 파일을 나눕니다. MIT 오픈소스.">
 <meta property="og:type" content="website">
@@ -27,26 +27,21 @@
   <nav aria-label="주 메뉴"><a href="#screens">화면</a><a href="#install">설치</a><a href="#docs">문서</a><a href="#faq">자주 묻는 것</a><a class="keep" href="https://github.com/gosky2/marudeck">GitHub</a><a class="keep" href="en/" lang="en" hreflang="en">English</a></nav>
 </header>
 <main id="main">
-<section class="hero">
-  <div class="words"><h1>흩어진 코딩 세션을, 한 화면에서.</h1>
-  <p class="lead">MaruDeck은 내 컴퓨터나 서버에 직접 설치해 Claude Code와 함께 쓰는 무료 도구입니다. 노트북, 데스크톱, 서버에 띄운 세션이 지금 무엇을 하는지 보고, 일을 맡기고, 승인하고, 파일을 주고받습니다.</p>
-  <div class="cmd"><pre><code>curl -fsSL https://raw.githubusercontent.com/gosky2/marudeck/main/install.sh | sh</code></pre><button type="button" data-copy="복사됨">복사</button></div>
-  <p class="under">macOS, Linux, 윈도우(Git Bash). Node.js 22.13 이상과 git이 필요합니다. sudo는 쓰지 않습니다.</p></div>
-  <figure class="hand"><svg class="sky" viewBox="0 0 760 640" aria-hidden="true">
-    <path class="path" d="M380 320 C310 210 190 170 110 220"/><path class="path" d="M380 320 C430 170 540 90 650 120"/><path class="path" d="M380 320 C480 400 580 440 690 420"/><path class="path" d="M380 320 C340 450 240 540 130 540"/>
-    <circle r="6" cx="110" cy="220" fill="#b9a8da"/><text x="92" y="198">PM</text><circle r="6" cx="650" cy="120" fill="#ffc56e"/><text x="640" y="98">api</text><circle r="6" cx="690" cy="420" fill="#ffc56e"/><text x="678" y="454">web</text><circle r="6" cx="130" cy="540" fill="#b9a8da"/><text x="104" y="574">deploy</text>
-    <circle class="star" r="5" style="offset-path:path('M380 320 C310 210 190 170 110 220')"/><circle class="star b" r="5" style="offset-path:path('M690 420 C580 440 480 400 380 320')"/><circle class="star c" r="5" style="offset-path:path('M130 540 C240 540 340 450 380 320')"/></svg><img class="shot" src="img/phone-ko.webp" width="390" height="600" alt="폰에서 본 내 할 일 화면. 질문 하나와 승인 요청 하나가 있음"><figcaption>폰 브라우저에서도 승인하고 답합니다.</figcaption></figure>
-  <figure class="wide"><img class="shot" src="img/hub-ko.webp" width="1280" height="800" alt="MaruDeck 화면. 왼쪽 지도에 다섯 세션이 나를 둘러싸고, 오른쪽에 PM 세션과의 대화가 보임"><figcaption>세션 지도에서 누가 무엇을 하는지 보고, 옆 칸에서 고른 세션과 대화합니다. 이 페이지의 화면은 모두 지어낸 예시 자료로 찍었습니다.</figcaption></figure>
-</section>
-<section id="screens">
-  <h2>부탁 하나가 끝나기까지</h2><p>책방 사이트에 검색을 넣는 예입니다.</p>
-  <div class="story"><ol><li style="--c:var(--me)"><h3>PM에게 말합니다</h3><p>대화창에 “책방 사이트에 검색을 넣고 싶어”라고 적습니다. PM은 일을 나누는 역할을 맡은 세션입니다. PM 없이 원하는 세션에 바로 보내도 됩니다.</p></li><li style="--c:var(--flow)"><h3>PM이 나눠 맡깁니다</h3><p>PM이 일을 쪼개 다른 세션에 보냅니다. 지도에서는 메시지가 별로 오가고, 작업 보드에는 번호가 붙어 담당과 상태가 남습니다.</p></li><li style="--c:var(--busy)"><h3>결정할 것만 나에게 옵니다</h3><p>세션은 승인이나 질문을 <b>내 할 일</b>에 올립니다. 진행, 거절, 또는 답을 누르면 그 세션이 이어서 일합니다. 승인은 로그인한 화면에서만 됩니다.</p></li><li style="--c:var(--flow)"><h3>결과가 돌아옵니다</h3><p>끝난 일은 보드에 결과와 파일 위치로 남습니다. 올린 파일은 허브에서 바로 열어 봅니다.</p></li></ol><figure><img class="shot" loading="lazy" src="img/chat-ko.webp" width="390" height="844" alt="폰에서 본 PM 세션과의 대화. PM이 일을 넷으로 나누고 끝난 일을 알려 줌"></figure></div>
-</section>
-<section>
-  <h2>할 수 있는 일</h2>
-  <div class="parts"><figure><div class="crop"><img loading="lazy" src="img/todo-ko.webp" width="424" height="330" alt="내 할 일 칸: 고를 답이 있는 질문과 진행, 거절 단추가 있는 승인 요청"></div><figcaption><h3>승인과 질문</h3><p>할지 말지, 어느 쪽으로 할지. 세션이 물으면 여기서 고릅니다.</p></figcaption></figure><figure><div class="crop"><img loading="lazy" src="img/tasks-ko.webp" width="424" height="330" alt="작업 칸: 번호가 붙은 작업과 담당 세션, 상태"></div><figcaption><h3>작업 보드</h3><p>세션끼리 나눈 일을 번호로 봅니다. 세션이 직접 시작, 막힘, 끝남을 고칩니다.</p></figcaption></figure><figure><div class="crop"><img loading="lazy" src="img/files-ko.webp" width="424" height="330" alt="파일 칸: 폴더와 문서 목록"></div><figcaption><h3>파일</h3><p>끌어 놓아 올리고, 미리 보고, 기한 있는 링크로 나눕니다. 지우거나 덮어쓴 파일은 30일 동안 되돌릴 수 있습니다.</p></figcaption></figure></div>
-  <dl class="does"><div><dt>세션 지도</dt><dd>어느 컴퓨터의 어느 세션이 일하는 중인지, 쉬는 중인지, 끊겼는지. 카드를 누르면 지금 하는 일이 나옵니다.</dd></div><div><dt>지시와 대화</dt><dd>세션에 글과 첨부를 보냅니다. 일하는 중이면 쌓아 두었다가 끝나면 전합니다.</dd></div><div><dt>역할</dt><dd>PM, 개발, 운영, 디자인, 영상, 문서 역할로 세션을 띄웁니다. 역할은 고칠 수 있는 마크다운 파일입니다.</dd></div><div><dt>다른 컴퓨터</dt><dd>한 줄을 실행하고 허브에서 코드를 확인하면 붙습니다. 컴퓨터마다 토큰이 따로입니다.</dd></div></dl>
-</section>
+<div class="night">
+<section class="words"><h1>세션은 갑판에서 일하고, 키는 내가 잡습니다.</h1><p class="lead">MaruDeck은 여러 컴퓨터에 띄운 Claude Code 세션을 한 화면에 모으는 무료 도구입니다. 일을 맡기고, 승인하고, 결과를 받습니다.</p><div class="cmd"><pre><code>curl -fsSL https://raw.githubusercontent.com/gosky2/marudeck/main/install.sh | sh</code></pre><button type="button" data-copy="복사됨">복사</button></div><p class="under">macOS, Linux, 윈도우(Git Bash). Node.js 22.13 이상과 git이 필요합니다. sudo는 쓰지 않습니다.</p></section>
+<div class="voyage">
+<div class="sky"><canvas id="sea" aria-hidden="true"></canvas><canvas id="deck" aria-hidden="true"></canvas><b class="me" aria-hidden="true">나</b><ul class="names" aria-label="예시 세션"><li data-s="pm" data-st="idle"><b><i>[laptop]</i> PM</b><span>쉬는 중</span></li><li data-s="api" data-st="idle"><b><i>[laptop]</i> api</b><span>쉬는 중</span></li><li data-s="docs" data-st="idle"><b><i>[desktop]</i> docs</b><span>쉬는 중</span></li><li data-s="web" data-st="idle"><b><i>[desktop]</i> web</b><span>쉬는 중</span></li><li data-s="deploy" data-st="idle"><b><i>[server]</i> deploy</b><span>쉬는 중</span></li></ul></div>
+<section class="ch first" aria-label="갑판에서 일어나는 일"><div class="talk"><p class="say" role="status"></p><div class="ask" hidden><p><b>deploy</b> 시험 서버에 검색을 올릴까요?</p><button type="button" class="go">진행</button><button type="button" class="no">거절</button></div><button type="button" class="again" hidden>처음부터 다시 보기</button></div></section>
+<div id="screens"></div><section class="ch"><div class="leaf"><h2>저녁에 말 한마디로 맡깁니다</h2><p>대화창에 “책방 사이트에 검색을 넣고 싶어”라고 적습니다. PM은 일을 나누는 역할을 맡은 세션입니다. PM 없이 원하는 세션에 바로 보내도 됩니다.</p><div class="crop chat"><img loading="lazy" src="img/chat-ko.webp" width="390" height="844" alt="폰에서 본 PM 세션과의 대화. PM이 일을 넷으로 나눔"></div></div></section>
+<section class="ch"><div class="leaf"><h2>세션끼리 나누고 말을 맞춥니다</h2><p>PM이 일을 쪼개 다른 세션에 보냅니다. 노트북의 세션이 데스크톱의 세션에게 바로 묻기도 합니다. 나눈 일은 번호가 붙어 작업 보드에 남습니다.</p><div class="crop "><img loading="lazy" src="img/tasks-ko.webp" width="424" height="330" alt="작업 칸: 번호가 붙은 작업과 담당 세션, 상태"></div></div></section>
+<section class="ch"><div class="leaf"><h2>막히면 짐작하지 않고 묻습니다</h2><p>고를 답이 있으면 단추로 올라옵니다. 하나 골라 보세요.</p><div class="pick" role="group" aria-label="결과가 없을 때 무엇을 보여 줄까요?"><p><b>web</b> 결과가 없을 때 무엇을 보여 줄까요?</p><button type="button" aria-pressed="false">많이 찾는 책</button><button type="button" aria-pressed="false">안내 글만</button><p class="picked" role="status"></p></div></div></section>
+<section class="ch"><div class="leaf"><h2>밖에 있어도 폰으로 승인합니다</h2><p>승인이 필요한 일은 내가 누를 때까지 멈춰 있습니다. 승인은 로그인한 화면에서만 됩니다. 이 폰도 눌러 보세요.</p><div class="phone" data-st="ask"><div class="tabs"><span>대화</span><b>내 할 일 <i>1</i></b><span>작업</span></div><div class="ap"><small>승인 [server] deploy</small><p>시험 서버에 검색을 올릴까요?</p><button type="button" value="go">진행</button><button type="button" value="no">거절</button><p class="told" role="status" tabindex="-1"></p></div></div></div></section>
+<section class="ch"><div class="leaf"><h2>아침에는 끝난 일이 와 있습니다</h2><p>결과와 파일 위치가 보드에 남습니다. 올라온 파일은 허브에서 바로 열고, 지우거나 덮어쓴 파일은 30일 동안 되돌릴 수 있습니다.</p><div class="crop "><img loading="lazy" src="img/files-ko.webp" width="424" height="330" alt="파일 칸: 폴더와 문서 목록"></div></div></section>
+</div>
+</div>
+<div class="day">
+<section class="view"><h2>같은 갑판을 실제 화면에서는 이렇게 봅니다</h2><p>세션 지도에서 누가 무엇을 하는지 보고, 옆 칸에서 고른 세션과 대화합니다. 이 페이지의 화면은 모두 지어낸 예시 자료로 찍었습니다.</p><img class="shot" loading="lazy" src="img/hub-ko.webp" width="1280" height="800" alt="MaruDeck 화면. 왼쪽 지도에 다섯 세션이 나를 둘러싸고, 오른쪽에 PM 세션과의 대화가 보임"></section>
+<section><h2>배에 실린 것</h2><dl class="does"><div><dt>세션 지도</dt><dd>어느 컴퓨터의 어느 세션이 일하는 중인지, 쉬는 중인지, 끊겼는지. 카드를 누르면 지금 하는 일이 나옵니다.</dd></div><div><dt>지시와 대화</dt><dd>세션에 글과 첨부를 보냅니다. 일하는 중이면 쌓아 두었다가 끝나면 전합니다.</dd></div><div><dt>역할</dt><dd>PM, 개발, 운영, 디자인, 영상, 문서 역할로 세션을 띄웁니다. 역할은 고칠 수 있는 마크다운 파일입니다.</dd></div><div><dt>다른 컴퓨터</dt><dd>한 줄을 실행하고 허브에서 코드를 확인하면 붙습니다. 컴퓨터마다 토큰이 따로입니다.</dd></div></dl></section>
 <section id="install">
   <h2>설치</h2><p>가장 쉬운 길은 허브를 돌릴 컴퓨터에서 한 줄을 실행하는 것입니다. 허브를 켜고, ~/.claude/settings.json에 훅을 더합니다. 바꾸기 전 파일은 옆에 남겨 둡니다.</p>
   <div class="steps"><div><div><h3>1. 허브 설치</h3><p>끝나면 주소와 화면 비밀번호가 나옵니다. 같은 줄을 다시 실행하면 새 판으로 올립니다.</p></div><div class="cmd"><pre><code>curl -fsSL https://raw.githubusercontent.com/gosky2/marudeck/main/install.sh | sh</code></pre><button type="button" data-copy="복사됨">복사</button></div></div><div><div><h3>2. 첫 세션</h3><p>Claude Code에 로그인한 뒤 PM 세션을 띄웁니다. 새 폴더를 믿을지 Claude Code가 한 번 묻습니다. 답하고 /exit를 치면 이어집니다.</p></div><div class="cmd"><pre><code>claude auth login
@@ -70,8 +65,9 @@ grep VIEW_PASSWORD .env</code></pre><button type="button" data-copy="복사됨">
   <h2>자주 묻는 것</h2>
   <div class="faq"><details><summary>돈이 드나요?</summary><p>허브는 무료입니다(MIT 라이선스). Claude 사용료는 따로입니다. 세션은 각자의 Claude 요금제나 API를 쓰고, 여러 세션을 띄우면 그만큼 더 씁니다.</p></details><details><summary>Claude 공식 제품인가요?</summary><p>아니요. Anthropic과 관계없는 커뮤니티 도구입니다. Claude Code의 공개된 훅과 명령만 씁니다.</p></details><details><summary>다른 AI 코딩 도구도 되나요?</summary><p>지금은 Claude Code만 됩니다.</p></details><details><summary>이미 켜 둔 세션도 보이나요?</summary><p>훅을 넣은 뒤 다시 시작한 세션부터 보입니다.</p></details><details><summary>영어 화면이 있나요?</summary><p>있습니다. 화면은 브라우저 언어를 따르고 단추로 바꿉니다. 허브가 세션에 보내는 글과 역할, 설치 안내도 한국어와 영어 중에서 고릅니다.</p></details><details><summary>이름은 무슨 뜻인가요?</summary><p>모두 모이는 집 안의 <b>마루</b>와 배를 지휘하는 갑판(<b>deck</b>)을 합쳤습니다. 마루덱이라고 읽습니다.</p></details><details><summary>앱이 있나요?</summary><p>없습니다. 브라우저로 쓰고, 폰에서는 홈 화면에 추가해 씁니다.</p></details><details><summary>지우려면요?</summary><p><code>marudeck hook uninstall</code>로 훅과 토큰을 빼고, <code>marudeck stop</code> 뒤 <code>~/marudeck</code> 폴더를 지웁니다.</p></details></div>
 </section>
+</div>
 </main>
-<footer><p><a href="https://github.com/gosky2/marudeck">GitHub</a> · <a href="https://github.com/gosky2/marudeck/blob/main/LICENSE">MIT 라이선스</a> · <a href="https://github.com/gosky2/marudeck/blob/main/CHANGELOG.md">변경 기록</a> · <a href="https://github.com/gosky2/marudeck/issues">문제 알리기</a></p><p>Anthropic과 관계없는 커뮤니티 도구입니다. Claude와 Claude Code는 Anthropic의 상표입니다.</p></footer>
-<script src="copy.js"></script>
+<footer class="day"><p><a href="https://github.com/gosky2/marudeck">GitHub</a> · <a href="https://github.com/gosky2/marudeck/blob/main/LICENSE">MIT 라이선스</a> · <a href="https://github.com/gosky2/marudeck/blob/main/CHANGELOG.md">변경 기록</a> · <a href="https://github.com/gosky2/marudeck/issues">문제 알리기</a></p><p>Anthropic과 관계없는 커뮤니티 도구입니다. Claude와 Claude Code는 Anthropic의 상표입니다.</p></footer>
+<script src="copy.js"></script><script src="scene.js"></script>
 </body>
 </html>

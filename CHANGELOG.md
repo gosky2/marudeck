@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- Introduction site: the page is now one night on a ship's deck. Sessions are lanterns, the approval in the scene can be pressed, and the night turns to dawn as you scroll. No libraries; it draws a still picture when the system asks for reduced motion.
 - `marudeck hook uninstall` says where the backup of `settings.json` is, instead of a count that did not match the one from install.
 
 ## [0.1.2] - 2026-12-23
