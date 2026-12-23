@@ -27,7 +27,7 @@ const ME = { x: 0, y: 3.15, z: 13 };
 let W, HH, cx, hy, f, narrow, roll = 0, heave = 0, dawn = 0, quality = 1; const flights = [];
 const P = (x, y, z) => { const s = f / z, X = x * s, Y = (H + heave - y) * s, c = Math.cos(roll), n = Math.sin(roll); return [cx + X * c - Y * n, hy + X * n + Y * c, s]; };
 
-const draw = glScene(cGL, `
+let draw = glScene(cGL, `
 uniform vec2 res, vp; uniform float f, t, roll, eye, dawn; uniform vec4 L[8], C[8]; out vec4 o;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n2(vec2 p){vec2 i=floor(p),q=fract(p);q=q*q*(3.-2.*q);return mix(mix(h1(i),h1(i+vec2(1,0)),q.x),mix(h1(i+vec2(0,1)),h1(i+1.),q.x),q.y);}
@@ -105,15 +105,19 @@ function lantern(s, t) {
   s.el.style.transform = `translate(${tx}px,${ty + k * .05 + 3}px) translateX(-50%)`;
 }
 function at(o) { return o === ME ? [ME.x, ME.y, ME.z] : [o.x, .95, o.z]; }
-let last = 0, slow = .016, tuned = 0;
+let last = 0, slow = .016, late = 0, tuned = 0; // last 0: just (re)started, no gap to measure
 const dawnTo = () => { const e = voyage.offsetHeight - innerHeight, p = Math.min(1, Math.max(0, (scrollY - voyage.offsetTop) / e)), x = Math.min(1, Math.max(0, (p - .42) / .54)); return x * x * (3 - 2 * x); };
 function plain() { // no WebGL2: flat planks, same boat
   const z = Array.from({ length: 30 }, (_, i) => 1.5 * (BOW / 1.5) ** (i / 29)); ctx.beginPath(); for (const k of z) ctx.lineTo(...P(-half(k), 0, k).slice(0, 2)); for (const k of z.reverse()) ctx.lineTo(...P(half(k), 0, k).slice(0, 2)); ctx.fillStyle = mix([58, 38, 58], [168, 112, 78]); ctx.fill();
   ctx.strokeStyle = 'rgba(12,6,22,.5)'; for (let x = -3; x <= 3; x += .33) { const e = BOW * Math.cbrt(Math.max(0, 1 - (x / 3.3) ** 2)); ctx.beginPath(); ctx.moveTo(...P(x, 0, 1.5).slice(0, 2)); ctx.lineTo(...P(x, 0, e).slice(0, 2)); ctx.stroke(); }
 }
 function frame(ms) {
-  const t = ms / 1000, gap = t - last, dt = Math.min(.05, Math.max(0, gap)); last = t;
-  if (gap < .5) { slow = slow * .95 + gap * .05; if (slow > .030 && quality > .5 && t - tuned > 2) { quality *= .8; tuned = t; size(); } } // weak GPU: fewer pixels, same picture
+  const t = ms / 1000, last0 = last, gap = t - last, dt = Math.min(.25, Math.max(0, gap)); last = t;
+  if (last0) { // weak GPU: fewer pixels, same picture; none at all: flat planks
+    late = gap > .2 ? late + 1 : 0; if (gap < .2) slow = slow * .95 + gap * .05;
+    if (draw && late > 2) { late = 0; if (quality < .7) { draw = null; sky.classList.add('flat'); } else { quality *= .6; size(); } }
+    else if (slow > .03 && quality > .5 && t - tuned > 2) { quality *= .8; tuned = t; size(); }
+  }
   dawn = still.matches ? dawnTo() : dawn + (dawnTo() - dawn) * Math.min(1, dt * 4);
   if (!still.matches) { roll = Math.sin(t * .42) * .011; heave = Math.sin(t * .6 + 1) * .05; }
   ctx.clearRect(0, 0, W, HH);
@@ -181,7 +185,7 @@ function follow() {
   if (still.matches) paint();
 }
 let seen = true, running = false;
-const paint = () => { if (!running) { running = true; requestAnimationFrame(frame); } };
+const paint = () => { if (!running) { running = true; last = 0; requestAnimationFrame(frame); } };
 new ResizeObserver(() => { size(); paint(); }).observe(sky);
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) paint(); }).observe(sky);
 addEventListener('scroll', follow, { passive: true });

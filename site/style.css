@@ -67,6 +67,7 @@ footer { margin-top: clamp(88px, 12vw, 152px); padding: 32px 0 56px; border-top:
 .top { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); } .top nav a { color: #d9cfec; }
 .night { position: relative; background: linear-gradient(#06060f, #17132c); }
 .voyage { position: relative; } .sky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: linear-gradient(#08081a, #241d42 41%, #0a1526 41%, #1b1029); } .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky.flat #sea { display: none; }
 .words { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); padding-top: clamp(96px, 15vh, 170px); pointer-events: none; } .words > * { pointer-events: auto; max-width: 540px; }
 .words h1 { max-width: 610px; font-size: clamp(2.35rem, min(4.1vw, 7.2vh), 3.75rem); line-height: 1.14; } .lead { margin-top: 20px; font-size: 1.08rem; max-width: 29em; color: #ddd3ee; } .words .cmd { margin-top: 24px; } .words .cmd pre { font-size: 12.5px; padding: 11px 16px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; } .under { margin-top: 10px; font-size: 14px; color: #d3c9e6; text-shadow: 0 1px 4px #0b0a1c, 0 0 10px #0b0a1c; }
 .me { position: absolute; left: 0; top: 0; font: 800 21px var(--display); color: #2a173f; }
