@@ -1,12 +1,12 @@
 # Claude Code 연동
 
-> **English summary** — AI Hub uses only public Claude Code features: **hooks** (SessionStart, UserPromptSubmit, PostToolUse, Stop, SessionEnd) report activity and, via an `asyncRewake` hook, deliver hub instructions to an idle session; **SendMessage** (sessions messaging each other) is observed, not relayed; **background sessions** (`claude --bg`, `claude agents`, `--resume`) are what `aihub session` drives; **Remote Control** (`--rc`) is optional. Your Claude login stays inside Claude Code — the hub never sees it.
+> **English summary** — MaruDeck uses only public Claude Code features: **hooks** (SessionStart, UserPromptSubmit, PostToolUse, Stop, SessionEnd) report activity and, via an `asyncRewake` hook, deliver hub instructions to an idle session; **SendMessage** (sessions messaging each other) is observed, not relayed; **background sessions** (`claude --bg`, `claude agents`, `--resume`) are what `marudeck session` drives; **Remote Control** (`--rc`) is optional. Your Claude login stays inside Claude Code — the hub never sees it.
 
-AI Hub는 Claude Code의 공개 기능만 씁니다. Claude 계정·로그인 정보는 Claude Code 안에만 있고 허브로 가지 않습니다. 허브는 Anthropic API를 부르지 않습니다.
+MaruDeck는 Claude Code의 공개 기능만 씁니다. Claude 계정·로그인 정보는 Claude Code 안에만 있고 허브로 가지 않습니다. 허브는 Anthropic API를 부르지 않습니다.
 
 ## 훅
 
-`aihub hook install`(또는 `join.sh`)이 `~/.claude/settings.json`에 아래를 **합칩니다**(다른 훅·설정은 그대로, 바꾸기 전 `settings.json.bak-ai-hub`).
+`marudeck hook install`(또는 `join.sh`)이 `~/.claude/settings.json`에 아래를 **합칩니다**(다른 훅·설정은 그대로, 바꾸기 전 `settings.json.bak-ai-hub`).
 
 ```json
 {
@@ -41,9 +41,9 @@ PM이 다른 세션에 일을 맡기는 건 Claude Code의 SendMessage입니다(
 
 받는 세션은 다른 세션의 글을 **동료 요청**으로 다루는 것이 기본입니다(역할 공통 규칙). 사용자 지시를 다른 세션 메시지로 받으려면 각자 규칙(CLAUDE.md)에 분명히 적어야 합니다.
 
-## 백그라운드 세션과 `aihub session`
+## 백그라운드 세션과 `marudeck session`
 
-| `aihub` | Claude Code |
+| `marudeck` | Claude Code |
 |---|---|
 | `session add` | 폴더에 `CLAUDE.md`를 쓰고 `claude --bg -n "[컴퓨터] 이름" [--remote-control …] "<첫 지시>"` |
 | `session list` | `claude agents --json` + 허브 상태 |
@@ -51,12 +51,12 @@ PM이 다른 세션에 일을 맡기는 건 Claude Code의 SendMessage입니다(
 | `session stop` | `claude stop <id>` |
 | (직접 보기) | `claude attach <id>` |
 
-처음 쓰는 폴더는 Claude Code의 신뢰 확인을 사용자가 한 번 직접 받아야 합니다(`aihub`는 대신 답하거나 설정 파일을 고치지 않음). 권한 모드는 Claude Code 설정을 그대로 따릅니다. 백그라운드 세션이 권한 확인에서 멈추면 `claude attach`로 들어가 답하거나, `aihub.config.json`의 `claudeArgs`로 원하는 모드를 넘깁니다. **권한 확인을 끄는 옵션(`--dangerously-skip-permissions`)은 기본으로 넣지 않습니다.**
+처음 쓰는 폴더는 Claude Code의 신뢰 확인을 사용자가 한 번 직접 받아야 합니다(`marudeck`은 대신 답하거나 설정 파일을 고치지 않음). 권한 모드는 Claude Code 설정을 그대로 따릅니다. 백그라운드 세션이 권한 확인에서 멈추면 `claude attach`로 들어가 답하거나, `marudeck.config.json`의 `claudeArgs`로 원하는 모드를 넘깁니다. **권한 확인을 끄는 옵션(`--dangerously-skip-permissions`)은 기본으로 넣지 않습니다.**
 
 ## Remote Control
 
-`aihub session add … --rc`는 `--remote-control`을 함께 켜서 claude.ai·모바일 앱에서 그 세션을 보고 이어 쓸 수 있게 합니다. Remote Control 세션은 SendMessage 대상 이름으로도 쓰입니다. 허브는 Remote Control에 직접 접속하지 않습니다.
+`marudeck session add … --rc`는 `--remote-control`을 함께 켜서 claude.ai·모바일 앱에서 그 세션을 보고 이어 쓸 수 있게 합니다. Remote Control 세션은 SendMessage 대상 이름으로도 쓰입니다. 허브는 Remote Control에 직접 접속하지 않습니다.
 
 ## 왜 MCP 서버가 아니라 훅인가
 
-허브가 원격 MCP 서버라면 세션의 상태를 알려면 세션이 매번 도구를 불러야 하고, 쉬는 세션을 깨울 수 없습니다. 훅은 Claude Code가 일어나는 일마다 부르고, `asyncRewake` 훅은 쉬는 세션을 지시로 깨울 수 있습니다. 설치도 사용자가 직접 실행하는 스크립트(`aihub hook install`, `join.sh`)로만 합니다 — 허브가 다른 컴퓨터의 설정을 원격으로 바꾸지 않습니다.
+허브가 원격 MCP 서버라면 세션의 상태를 알려면 세션이 매번 도구를 불러야 하고, 쉬는 세션을 깨울 수 없습니다. 훅은 Claude Code가 일어나는 일마다 부르고, `asyncRewake` 훅은 쉬는 세션을 지시로 깨울 수 있습니다. 설치도 사용자가 직접 실행하는 스크립트(`marudeck hook install`, `join.sh`)로만 합니다 — 허브가 다른 컴퓨터의 설정을 원격으로 바꾸지 않습니다.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Connect a new machine to AI Hub. Run it yourself in a terminal on that machine (Git Bash on Windows):
+# Connect a new machine to MaruDeck. Run it yourself in a terminal on that machine (Git Bash on Windows):
 #   curl -fsSL <hub address>/join.sh | sh -s -- "machine-name"   (the hub fills in its own address when it serves this file)
 # What it does (safe to run again):
 #   1) no token yet: asks the hub for approval → you compare the code under "To-do" on the page and press Done → a token for this machine only goes to ~/.claude/ai-hub.env (600)
@@ -26,7 +26,7 @@ else
   [ -n "$id" ] && [ -n "$code" ] || { t "허브 응답이 이상합니다: $R" "Unexpected answer from the hub: $R"; exit 1; }
   echo
   t "  승인 코드: $code" "  Code: $code"
-  t "  AI 허브 화면 '내 할 일'에 '새 기기 붙이기 승인: \"$M\" (코드 $code)'가 올라갔습니다." "  The hub page now shows 'Connect new machine \"$M\" (code $code)' under To-do."
+  t "  MaruDeck 화면 '내 할 일'에 '새 기기 붙이기 승인: \"$M\" (코드 $code)'가 올라갔습니다." "  The hub page now shows 'Connect new machine \"$M\" (code $code)' under To-do."
   t "  코드가 같은지 보고 '했어요'를 누르세요(15분 안). 기다리는 중…" "  Check that the code is the same and press Done (within 15 minutes). Waiting..."
   T=; n=0
   while [ $n -lt 300 ]; do

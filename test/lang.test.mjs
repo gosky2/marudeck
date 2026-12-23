@@ -44,7 +44,7 @@ test('English hub', async (t) => {
   assert.match(await run('api', 'hub-todo.sh', 'show', String(a1)), /Approval: Approve the deploy[\s\S]*Decision: none yet/); await run('api', 'hub-todo.sh', 'ls');
   await web(`todos/${a1}/done`, { note: 'only one' }); await web(`todos/${a2}/drop`, {}); await web(`todos/${d}/done`, {}); await web(`todos/${q}/answer`, { text: 'Blue' }); await web(`todos/${q2}/drop`, {});
   const got = await wake('api');
-  for (const re of [/^\[Instruction from the user via AI Hub\]\n\[Hub approval #\d+ go ahead\]/, /Note from the user: only one\nGo ahead\./, /#\d+ rejected\][\s\S]*Do not do it/, /to-do #\d+ done\]/, /Answer from the user: Blue/, /no answer\]/]) assert.match(got, re);
+  for (const re of [/^\[Instruction from the user via MaruDeck\]\n\[Hub approval #\d+ go ahead\]/, /Note from the user: only one\nGo ahead\./, /#\d+ rejected\][\s\S]*Do not do it/, /to-do #\d+ done\]/, /Answer from the user: Blue/, /no answer\]/]) assert.match(got, re);
   assert.match(await run('api', 'hub-todo.sh', 'show', String(a1)), /Decision: Approved: only one\n[\s\S]*Pressed on: the hub page, signed in\nDelivered to the session: \d/);
   const w = await add('add', 'No longer needed'); await run('api', 'hub-todo.sh', 'drop', String(w)); assert.match(await run('api', 'hub-todo.sh', 'show', String(w)), /Withdrawn by the session/);
 

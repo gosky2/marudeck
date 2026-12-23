@@ -3,12 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI 허브: 여러 코딩 세션을 한 화면에서</title>
+<title>MaruDeck: 여러 코딩 세션을 한 화면에서</title>
 <meta name="description" content="내 컴퓨터나 서버에 설치해 Claude Code와 함께 쓰는 무료 도구. 여러 컴퓨터의 세션을 보고, 일을 맡기고, 승인하고, 파일을 나눕니다. MIT 오픈소스.">
 <meta name="theme-color" content="#1b1029">
-<meta property="og:title" content="AI 허브: 여러 코딩 세션을 한 화면에서">
+<meta property="og:title" content="MaruDeck: 여러 코딩 세션을 한 화면에서">
 <meta property="og:description" content="내 컴퓨터나 서버에 설치해 Claude Code와 함께 쓰는 무료 도구. 여러 컴퓨터의 세션을 보고, 일을 맡기고, 승인하고, 파일을 나눕니다. MIT 오픈소스.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://marudeck.gosky.kr/">
+<meta property="og:image" content="https://marudeck.gosky.kr/img/og-ko.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://marudeck.gosky.kr/">
 <link rel="alternate" hreflang="en" href="en/">
 <link rel="icon" href="img/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,20 +23,20 @@
 <body>
 <a class="skip" href="#main">본문으로</a>
 <header class="top">
-  <a class="name" href="./"><img src="img/icon.png" alt="" width="32" height="32">AI 허브</a>
-  <nav aria-label="주 메뉴"><a href="#screens">화면</a><a href="#install">설치</a><a href="#docs">문서</a><a href="#faq">자주 묻는 것</a><a class="keep" href="https://github.com/gosky2/ai-hub">GitHub</a><a class="keep" href="en/" lang="en" hreflang="en">English</a></nav>
+  <a class="name" href="./"><img src="img/icon.png" alt="" width="32" height="32">MaruDeck</a>
+  <nav aria-label="주 메뉴"><a href="#screens">화면</a><a href="#install">설치</a><a href="#docs">문서</a><a href="#faq">자주 묻는 것</a><a class="keep" href="https://github.com/gosky2/marudeck">GitHub</a><a class="keep" href="en/" lang="en" hreflang="en">English</a></nav>
 </header>
 <main id="main">
 <section class="hero">
   <div class="words"><h1>흩어진 코딩 세션을, 한 화면에서.</h1>
-  <p class="lead">AI 허브는 내 컴퓨터나 서버에 직접 설치해 Claude Code와 함께 쓰는 무료 도구입니다. 노트북, 데스크톱, 서버에 띄운 세션이 지금 무엇을 하는지 보고, 일을 맡기고, 승인하고, 파일을 주고받습니다.</p>
-  <div class="cmd"><pre><code>curl -fsSL https://raw.githubusercontent.com/gosky2/ai-hub/main/install.sh | sh</code></pre><button type="button" data-copy="복사됨">복사</button></div>
+  <p class="lead">MaruDeck은 내 컴퓨터나 서버에 직접 설치해 Claude Code와 함께 쓰는 무료 도구입니다. 노트북, 데스크톱, 서버에 띄운 세션이 지금 무엇을 하는지 보고, 일을 맡기고, 승인하고, 파일을 주고받습니다.</p>
+  <div class="cmd"><pre><code>curl -fsSL https://raw.githubusercontent.com/gosky2/marudeck/main/install.sh | sh</code></pre><button type="button" data-copy="복사됨">복사</button></div>
   <p class="under">macOS, Linux, 윈도우(Git Bash). Node.js 22.13 이상과 git이 필요합니다. sudo는 쓰지 않습니다.</p></div>
   <figure class="hand"><svg class="sky" viewBox="0 0 760 640" aria-hidden="true">
     <path class="path" d="M380 320 C310 210 190 170 110 220"/><path class="path" d="M380 320 C430 170 540 90 650 120"/><path class="path" d="M380 320 C480 400 580 440 690 420"/><path class="path" d="M380 320 C340 450 240 540 130 540"/>
     <circle r="6" cx="110" cy="220" fill="#b9a8da"/><text x="92" y="198">PM</text><circle r="6" cx="650" cy="120" fill="#ffc56e"/><text x="640" y="98">api</text><circle r="6" cx="690" cy="420" fill="#ffc56e"/><text x="678" y="454">web</text><circle r="6" cx="130" cy="540" fill="#b9a8da"/><text x="104" y="574">deploy</text>
     <circle class="star" r="5" style="offset-path:path('M380 320 C310 210 190 170 110 220')"/><circle class="star b" r="5" style="offset-path:path('M690 420 C580 440 480 400 380 320')"/><circle class="star c" r="5" style="offset-path:path('M130 540 C240 540 340 450 380 320')"/></svg><img class="shot" src="img/phone-ko.webp" width="390" height="600" alt="폰에서 본 내 할 일 화면. 질문 하나와 승인 요청 하나가 있음"><figcaption>폰 브라우저에서도 승인하고 답합니다.</figcaption></figure>
-  <figure class="wide"><img class="shot" src="img/hub-ko.webp" width="1280" height="800" alt="AI 허브 화면. 왼쪽 지도에 다섯 세션이 나를 둘러싸고, 오른쪽에 PM 세션과의 대화가 보임"><figcaption>세션 지도에서 누가 무엇을 하는지 보고, 옆 칸에서 고른 세션과 대화합니다. 이 페이지의 화면은 모두 지어낸 예시 자료로 찍었습니다.</figcaption></figure>
+  <figure class="wide"><img class="shot" src="img/hub-ko.webp" width="1280" height="800" alt="MaruDeck 화면. 왼쪽 지도에 다섯 세션이 나를 둘러싸고, 오른쪽에 PM 세션과의 대화가 보임"><figcaption>세션 지도에서 누가 무엇을 하는지 보고, 옆 칸에서 고른 세션과 대화합니다. 이 페이지의 화면은 모두 지어낸 예시 자료로 찍었습니다.</figcaption></figure>
 </section>
 <section id="screens">
   <h2>부탁 하나가 끝나기까지</h2><p>책방 사이트에 검색을 넣는 예입니다.</p>
@@ -45,8 +49,8 @@
 </section>
 <section id="install">
   <h2>설치</h2><p>가장 쉬운 길은 허브를 돌릴 컴퓨터에서 한 줄을 실행하는 것입니다. 허브를 켜고, ~/.claude/settings.json에 훅을 더합니다. 바꾸기 전 파일은 옆에 남겨 둡니다.</p>
-  <div class="steps"><div><div><h3>1. 허브 설치</h3><p>끝나면 주소와 화면 비밀번호가 나옵니다. 같은 줄을 다시 실행하면 새 판으로 올립니다.</p></div><div class="cmd"><pre><code>curl -fsSL https://raw.githubusercontent.com/gosky2/ai-hub/main/install.sh | sh</code></pre><button type="button" data-copy="복사됨">복사</button></div></div><div><div><h3>2. 첫 세션</h3><p>Claude Code에 로그인한 뒤 PM 세션을 띄웁니다. 새 폴더를 믿을지 Claude Code가 한 번 묻습니다. 답하고 /exit를 치면 이어집니다.</p></div><div class="cmd"><pre><code>claude auth login
-aihub session add pm --role pm --trust</code></pre><button type="button" data-copy="복사됨">복사</button></div></div><div><div><h3>3. 확인</h3><p>http://localhost:4200 을 열고 비밀번호로 들어갑니다. 안 되는 것이 있으면 점검 명령이 고칠 방법을 알려 줍니다.</p></div><div class="cmd"><pre><code>aihub doctor</code></pre><button type="button" data-copy="복사됨">복사</button></div></div><div><div><h3>도커로 하려면</h3><p>Node.js 없이 허브만 돌릴 때 씁니다. 마지막 줄이 화면 비밀번호를 보여 줍니다.</p></div><div class="cmd"><pre><code>git clone https://github.com/gosky2/ai-hub.git &amp;&amp; cd ai-hub
+  <div class="steps"><div><div><h3>1. 허브 설치</h3><p>끝나면 주소와 화면 비밀번호가 나옵니다. 같은 줄을 다시 실행하면 새 판으로 올립니다.</p></div><div class="cmd"><pre><code>curl -fsSL https://raw.githubusercontent.com/gosky2/marudeck/main/install.sh | sh</code></pre><button type="button" data-copy="복사됨">복사</button></div></div><div><div><h3>2. 첫 세션</h3><p>Claude Code에 로그인한 뒤 PM 세션을 띄웁니다. 새 폴더를 믿을지 Claude Code가 한 번 묻습니다. 답하고 /exit를 치면 이어집니다.</p></div><div class="cmd"><pre><code>claude auth login
+marudeck session add pm --role pm --trust</code></pre><button type="button" data-copy="복사됨">복사</button></div></div><div><div><h3>3. 확인</h3><p>http://localhost:4200 을 열고 비밀번호로 들어갑니다. 안 되는 것이 있으면 점검 명령이 고칠 방법을 알려 줍니다.</p></div><div class="cmd"><pre><code>marudeck doctor</code></pre><button type="button" data-copy="복사됨">복사</button></div></div><div><div><h3>도커로 하려면</h3><p>Node.js 없이 허브만 돌릴 때 씁니다. 마지막 줄이 화면 비밀번호를 보여 줍니다.</p></div><div class="cmd"><pre><code>git clone https://github.com/gosky2/marudeck.git &amp;&amp; cd marudeck
 cp .env.example .env
 for k in VIEW_PASSWORD EVENT_TOKEN COOKIE_SECRET; do
   sed -i.bak &quot;s|^$k=.*|$k=$(openssl rand -hex 24)|&quot; .env
@@ -60,14 +64,14 @@ grep VIEW_PASSWORD .env</code></pre><button type="button" data-copy="복사됨">
 </section>
 <section id="docs">
   <h2>문서</h2><p>GitHub에 있습니다.</p>
-  <ul class="docs"><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/install.md">설치</a> 도커, 다른 컴퓨터, HTTPS</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/usage.md">사용법</a> 화면과 명령 전체</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/concepts.md">개념</a> 세션, 역할, 도구</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/tasks.md">작업 보드</a> 번호 작업과 세션 카드</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/claude-integration.md">Claude Code 연동</a> 훅이 하는 일</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/security.md">보안</a> 저장하는 것과 권한</li></ul>
+  <ul class="docs"><li><a href="https://github.com/gosky2/marudeck/blob/main/docs/install.md">설치</a> 도커, 다른 컴퓨터, HTTPS</li><li><a href="https://github.com/gosky2/marudeck/blob/main/docs/usage.md">사용법</a> 화면과 명령 전체</li><li><a href="https://github.com/gosky2/marudeck/blob/main/docs/concepts.md">개념</a> 세션, 역할, 도구</li><li><a href="https://github.com/gosky2/marudeck/blob/main/docs/tasks.md">작업 보드</a> 번호 작업과 세션 카드</li><li><a href="https://github.com/gosky2/marudeck/blob/main/docs/claude-integration.md">Claude Code 연동</a> 훅이 하는 일</li><li><a href="https://github.com/gosky2/marudeck/blob/main/docs/security.md">보안</a> 저장하는 것과 권한</li></ul>
 </section>
 <section id="faq">
   <h2>자주 묻는 것</h2>
-  <div class="faq"><details><summary>돈이 드나요?</summary><p>허브는 무료입니다(MIT 라이선스). Claude 사용료는 따로입니다. 세션은 각자의 Claude 요금제나 API를 쓰고, 여러 세션을 띄우면 그만큼 더 씁니다.</p></details><details><summary>Claude 공식 제품인가요?</summary><p>아니요. Anthropic과 관계없는 커뮤니티 도구입니다. Claude Code의 공개된 훅과 명령만 씁니다.</p></details><details><summary>다른 AI 코딩 도구도 되나요?</summary><p>지금은 Claude Code만 됩니다.</p></details><details><summary>이미 켜 둔 세션도 보이나요?</summary><p>훅을 넣은 뒤 다시 시작한 세션부터 보입니다.</p></details><details><summary>영어 화면이 있나요?</summary><p>있습니다. 브라우저 언어를 따르고 단추로 바꿉니다. 허브가 세션에 보내는 글, 역할 템플릿, 컴퓨터 붙이기 안내는 아직 한국어입니다.</p></details><details><summary>앱이 있나요?</summary><p>없습니다. 브라우저로 쓰고, 폰에서는 홈 화면에 추가해 씁니다.</p></details><details><summary>지우려면요?</summary><p><code>aihub hook uninstall</code>로 훅과 토큰을 빼고, <code>aihub stop</code> 뒤 <code>~/ai-hub</code> 폴더를 지웁니다.</p></details></div>
+  <div class="faq"><details><summary>돈이 드나요?</summary><p>허브는 무료입니다(MIT 라이선스). Claude 사용료는 따로입니다. 세션은 각자의 Claude 요금제나 API를 쓰고, 여러 세션을 띄우면 그만큼 더 씁니다.</p></details><details><summary>Claude 공식 제품인가요?</summary><p>아니요. Anthropic과 관계없는 커뮤니티 도구입니다. Claude Code의 공개된 훅과 명령만 씁니다.</p></details><details><summary>다른 AI 코딩 도구도 되나요?</summary><p>지금은 Claude Code만 됩니다.</p></details><details><summary>이미 켜 둔 세션도 보이나요?</summary><p>훅을 넣은 뒤 다시 시작한 세션부터 보입니다.</p></details><details><summary>영어 화면이 있나요?</summary><p>있습니다. 화면은 브라우저 언어를 따르고 단추로 바꿉니다. 허브가 세션에 보내는 글과 역할, 설치 안내도 한국어와 영어 중에서 고릅니다.</p></details><details><summary>이름은 무슨 뜻인가요?</summary><p>모두 모이는 집 안의 <b>마루</b>와 배를 지휘하는 갑판(<b>deck</b>)을 합쳤습니다. 마루덱이라고 읽습니다.</p></details><details><summary>앱이 있나요?</summary><p>없습니다. 브라우저로 쓰고, 폰에서는 홈 화면에 추가해 씁니다.</p></details><details><summary>지우려면요?</summary><p><code>marudeck hook uninstall</code>로 훅과 토큰을 빼고, <code>marudeck stop</code> 뒤 <code>~/marudeck</code> 폴더를 지웁니다.</p></details></div>
 </section>
 </main>
-<footer><p><a href="https://github.com/gosky2/ai-hub">GitHub</a> · <a href="https://github.com/gosky2/ai-hub/blob/main/LICENSE">MIT 라이선스</a> · <a href="https://github.com/gosky2/ai-hub/blob/main/CHANGELOG.md">변경 기록</a> · <a href="https://github.com/gosky2/ai-hub/issues">문제 알리기</a></p><p>Anthropic과 관계없는 커뮤니티 도구입니다. Claude와 Claude Code는 Anthropic의 상표입니다.</p></footer>
+<footer><p><a href="https://github.com/gosky2/marudeck">GitHub</a> · <a href="https://github.com/gosky2/marudeck/blob/main/LICENSE">MIT 라이선스</a> · <a href="https://github.com/gosky2/marudeck/blob/main/CHANGELOG.md">변경 기록</a> · <a href="https://github.com/gosky2/marudeck/issues">문제 알리기</a></p><p>Anthropic과 관계없는 커뮤니티 도구입니다. Claude와 Claude Code는 Anthropic의 상표입니다.</p></footer>
 <script src="copy.js"></script>
 </body>
 </html>

@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t ai-hub .   # the image runs the server selftest while building
+      - run: docker build -t marudeck .   # the image runs the server selftest while building
 
   secrets:
     runs-on: ubuntu-latest

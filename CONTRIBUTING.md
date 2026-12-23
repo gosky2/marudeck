@@ -6,7 +6,7 @@
 
 ```sh
 npm ci
-cp .env.example .env    # 또는 aihub init
+cp .env.example .env    # 또는 marudeck init
 npm start               # node --env-file-if-exists=.env server/index.mjs
 npm test                # 서버 자체 검사 + 단위 테스트 + 끝에서 끝까지 테스트(가짜 claude, curl 필요)
 npm run lint            # eslint + 훅 스크립트 문법 검사(sh, bash --posix, dash)

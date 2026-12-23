@@ -1,11 +1,11 @@
 {
-  "name": "ai-hub",
+  "name": "marudeck",
   "version": "0.1.2",
   "description": "A small self-hosted hub for your Claude Code sessions: see what each session is doing, send instructions, share files, and manage roles and tools from one page.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "aihub": "cli/aihub.mjs"
+    "marudeck": "cli/marudeck.mjs"
   },
   "engines": {
     "node": ">=22.13"
@@ -17,7 +17,7 @@
     "roles",
     "docs",
     ".env.example",
-    "aihub.config.example.json"
+    "marudeck.config.example.json"
   ],
   "scripts": {
     "start": "node --no-warnings --env-file-if-exists=.env server/index.mjs",

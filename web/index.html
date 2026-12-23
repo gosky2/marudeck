@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b1029">
-<title>AI 허브</title>
+<title>MaruDeck</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,7 +16,7 @@
 <main id="login" class="login" hidden>
   <form id="loginForm">
     <img src="icon.png" alt="" width="72" height="72">
-    <h1>AI 허브</h1>
+    <h1>MaruDeck</h1>
     <p>서버·맥·PC의 Claude 세션이 주고받는 일을 봅니다.</p>
     <label for="pw">비밀번호</label>
     <input id="pw" type="password" autocomplete="current-password" required>
@@ -29,7 +29,7 @@
 <div id="app" hidden>
   <header class="top">
     <div class="brand">
-      <h1><img src="icon.png" alt="" width="28" height="28">AI 허브<small id="ver" class="ver"></small></h1>
+      <h1><img src="icon.png" alt="" width="28" height="28">MaruDeck<small id="ver" class="ver"></small></h1>
       <div class="brand-btns"><button type="button" id="agentsBtn" class="agents-btn" aria-expanded="false" aria-controls="agentsPanel">에이전트</button><button type="button" id="toolsBtn" class="agents-btn" aria-expanded="false" aria-controls="toolsPanel">도구 ▾</button></div>
       <div id="agentsPanel" class="agents-panel" role="dialog" aria-label="에이전트 목록" hidden>
         <div class="ap-head"><b>에이전트</b><button type="button" id="wakeAll" class="wake-all" hidden title="대기가 끊긴 세션을 PM이 SendMessage로 깨움">전체 깨우기</button><button type="button" class="ap-x" aria-label="닫기">×</button></div>

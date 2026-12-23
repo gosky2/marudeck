@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const en = process.argv[2] === 'en', PORT = process.argv[3] || '4299', t = (ko, e) => (en ? e : ko);
-const root = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aihub-demo-')), U = `http://localhost:${PORT}`;
+const root = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'marudeck-demo-')), U = `http://localhost:${PORT}`;
 const env = { ...process.env, PORT, HOST: '127.0.0.1', PUBLIC_URL: U, DB_PATH: `${dir}/hub.db`, FILES_DIR: `${dir}/files`, VIEW_PASSWORD: 'demo', EVENT_TOKEN: 'demo-token', COOKIE_SECRET: 'demo-secret' };
 let srv, stopping = false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

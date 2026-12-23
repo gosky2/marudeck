@@ -1,5 +1,5 @@
 #!/bin/sh
-# Claude Code hook → AI Hub. If the hub is down Claude is not blocked (always ends in success).
+# Claude Code hook → MaruDeck. If the hub is down Claude is not blocked (always ends in success).
 # Settings in ~/.claude/ai-hub.env: AI_HUB_TOKEN=... (required), AI_HUB_MACHINE=PC (default hostname), AI_HUB_URL=... (default http://localhost:4200), AI_HUB_LANG=en|ko
 #   sh hub-hook.sh       : sends the hook input (JSON) to the hub. On Stop it adds the last answer from the transcript (chat on the page)
 #   sh hub-hook.sh wait  : asyncRewake hook. Waits for an instruction from the hub for this session and exits with 2 to wake the session
@@ -88,7 +88,7 @@ if [ "$1" = wait ]; then
       # What another session or the hub itself sent ([Hub relay: ...]) is never marked as coming from the user: its own first line stays
       case "$R" in
         '[Hub relay: '* | '[허브 전달: '*) printf '%s\n' "$R" >&2 ;;
-        *) { t '[AI 허브에서 사용자가 보낸 지시]' '[Instruction from the user via AI Hub]'; printf '%s\n' "$R"; } >&2 ;;
+        *) { t '[MaruDeck에서 사용자가 보낸 지시]' '[Instruction from the user via MaruDeck]'; printf '%s\n' "$R"; } >&2 ;;
       esac
       exit 2
     fi

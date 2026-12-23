@@ -1,5 +1,5 @@
 #!/bin/sh
-#ko AI 허브 '작업' 보드(T번호)와 세션 카드. 세션끼리 나눈 일을 세션이 직접 갱신. 사용자에게 맡기는 일은 hub-todo.sh
+#ko MaruDeck '작업' 보드(T번호)와 세션 카드. 세션끼리 나눈 일을 세션이 직접 갱신. 사용자에게 맡기는 일은 hub-todo.sh
 #ko   sh hub-task.sh new "제목" [--to 세션이름] [--when "완료 조건"] [--paths "경로"] [--start]   → T번호
 #ko   sh hub-task.sh start|done|block|ask T12 ["한 줄"] [--paths "경로"]   상태 바꾸기(ask = 질문이 있어 멈춤)
 #ko   sh hub-task.sh ls          열린 작업
@@ -8,7 +8,7 @@
 #ko   sh hub-task.sh handoff [--model M]   카드를 넘겨 같은 이름·폴더로 새 백그라운드 세션을 띄우고, 이 세션은 30초 뒤 멈춤
 #ko 세션끼리 보내는 메시지: "@task T12 → 받는세션 | 우선:높음 / 목표 / 완료조건 / 보고"
 #ko                    보고: "@done|@block|@ask T12 | 결과 | 위치 | 남은 것" (허브가 보고 보드를 같이 고침)
-#en AI Hub work board (T numbers) and session cards. Sessions update the work they share themselves; for things the user must do, use hub-todo.sh
+#en MaruDeck work board (T numbers) and session cards. Sessions update the work they share themselves; for things the user must do, use hub-todo.sh
 #en   sh hub-task.sh new "title" [--to session] [--when "done when"] [--paths "paths"] [--start]   → T number
 #en   sh hub-task.sh start|done|block|ask T12 ["one line"] [--paths "paths"]   change the state (ask = stopped on a question)
 #en   sh hub-task.sh ls          open tasks
@@ -23,7 +23,7 @@ HL="${AI_HUB_LANG:-en}" # language of the messages: en or ko
 t() { if [ "$HL" = ko ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 die() { t "$1" "$2" >&2; exit 1; }
 usage() { sed -n "s/^#$HL \{0,1\}//p" "$0"; exit 2; }
-[ -n "$AI_HUB_TOKEN" ] || die "~/.claude/ai-hub.env에 AI_HUB_TOKEN이 없습니다(aihub hook install 또는 join.sh로 만듦)" "AI_HUB_TOKEN is missing in ~/.claude/ai-hub.env (create it with aihub hook install or join.sh)"
+[ -n "$AI_HUB_TOKEN" ] || die "~/.claude/ai-hub.env에 AI_HUB_TOKEN이 없습니다(marudeck hook install 또는 join.sh로 만듦)" "AI_HUB_TOKEN is missing in ~/.claude/ai-hub.env (create it with marudeck hook install or join.sh)"
 # A token in a curl argument is visible to other accounts through ps, so it goes through a file only you can read (600; stdin carries the body). Rewritten when ai-hub.env changes
 AUTH="$HOME/.claude/.hub-auth"; AL="header = \"Authorization: Bearer $AI_HUB_TOKEN\""
 [ "$(cat "$AUTH" 2>/dev/null)" = "$AL" ] || (umask 077; printf '%s\n' "$AL" > "$AUTH.$$" && mv -f "$AUTH.$$" "$AUTH")

@@ -1,7 +1,7 @@
 {
   "hubUrl": "http://localhost:4200",
   "machine": "",
-  "workspace": "~/aihub-sessions",
+  "workspace": "~/marudeck-sessions",
   "rolesDir": "roles",
   "claudeArgs": []
 }

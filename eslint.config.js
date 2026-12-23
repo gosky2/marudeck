@@ -21,7 +21,7 @@ const english = {
 };
 
 export default [
-  { ignores: ['node_modules/', 'data/', '.aihub/', '.claude/'] },
+  { ignores: ['node_modules/', 'data/', '.marudeck/', '.aihub/', '.claude/'] },
   js.configs.recommended,
   {
     files: ['server/**/*.mjs', 'cli/**/*.mjs', 'test/**/*.mjs', 'eslint.config.js'],

@@ -1,5 +1,5 @@
 #!/bin/sh
-#ko AI 허브 '할 일': 세션이 사용자에게 맡기는 일(보안, 꼭 승인받을 것, 사용자가 직접 해야 할 것)을 허브 '내 할 일'에 올림
+#ko MaruDeck '할 일': 세션이 사용자에게 맡기는 일(보안, 꼭 승인받을 것, 사용자가 직접 해야 할 것)을 허브 '내 할 일'에 올림
 #ko 사용자가 체크하면 이 세션에 "[허브 할 일 #N 완료] … 이어서 진행하세요"가 지시로 들어옴
 #ko   sh hub-todo.sh add [--approve] "할 일 한 줄" ["자세한 설명(마크다운)"] ["확인"]
 #ko        --approve: 승인 요청(진행/거절, 결과가 "[허브 승인 #N 진행|거절] …"로 옴. 거절이면 하지 말 것)
@@ -15,7 +15,7 @@
 #ko   sh hub-todo.sh check <번호> "확인"   이미 올린 할 일에 확인 붙이기
 #ko   sh hub-todo.sh ls          아직 안 한 것
 #ko   sh hub-todo.sh drop <번호>  필요 없어진 것 거둬들이기('세션이 거둬들임'으로 남음. 진행·거절은 사용자만 화면에서)
-#en AI Hub to-dos: what a session needs from the user (security, approvals, things only a person can do) goes to "To-do" in the hub
+#en MaruDeck to-dos: what a session needs from the user (security, approvals, things only a person can do) goes to "To-do" in the hub
 #en When the user checks it off, this session gets "[Hub to-do #N done] ... Carry on." as an instruction
 #en   sh hub-todo.sh add [--approve] "one line" ["details (markdown)"] ["check"]
 #en        --approve: ask for approval (go ahead / reject; the result arrives as "[Hub approval #N go ahead|rejected] ...". If rejected, do not do it)
@@ -37,7 +37,7 @@ HL="${AI_HUB_LANG:-en}" # language of the messages: en or ko
 t() { if [ "$HL" = ko ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 die() { t "$1" "$2" >&2; exit 1; }
 usage() { sed -n "s/^#$HL \{0,1\}//p" "$0"; exit 2; }
-[ -n "$AI_HUB_TOKEN" ] || die "~/.claude/ai-hub.env에 AI_HUB_TOKEN이 없습니다(aihub hook install 또는 join.sh로 만듦)" "AI_HUB_TOKEN is missing in ~/.claude/ai-hub.env (create it with aihub hook install or join.sh)"
+[ -n "$AI_HUB_TOKEN" ] || die "~/.claude/ai-hub.env에 AI_HUB_TOKEN이 없습니다(marudeck hook install 또는 join.sh로 만듦)" "AI_HUB_TOKEN is missing in ~/.claude/ai-hub.env (create it with marudeck hook install or join.sh)"
 # A token in a curl argument is visible to other accounts through ps, so it goes through a file only you can read (600; stdin carries the body). Rewritten when ai-hub.env changes
 AUTH="$HOME/.claude/.hub-auth"; AL="header = \"Authorization: Bearer $AI_HUB_TOKEN\""
 [ "$(cat "$AUTH" 2>/dev/null)" = "$AL" ] || (umask 077; printf '%s\n' "$AL" > "$AUTH.$$" && mv -f "$AUTH.$$" "$AUTH")

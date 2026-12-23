@@ -1,6 +1,6 @@
 # 구조
 
-> **English summary** — One Node.js process (`server/index.mjs`, sqlite via `node:sqlite`, WebSocket via `ws`) serves the static web page (`web/`), receives Claude Code hook events over HTTP, keeps session state in memory, queues instructions that hooks long-poll for, and stores files. `cli/aihub.mjs` sets things up and drives `claude --bg`. Nothing talks to Anthropic except Claude Code itself.
+> **English summary** — One Node.js process (`server/index.mjs`, sqlite via `node:sqlite`, WebSocket via `ws`) serves the static web page (`web/`), receives Claude Code hook events over HTTP, keeps session state in memory, queues instructions that hooks long-poll for, and stores files. `cli/marudeck.mjs` sets things up and drives `claude --bg`. Nothing talks to Anthropic except Claude Code itself.
 
 ## 그림
 
@@ -10,7 +10,7 @@
  │   hub-hook.sh (이벤트 보내기)       │  POST    │  ├ /api/hook   이벤트 받기     │
  │   hub-hook.sh wait (지시 기다리기) ◀┼─ 롱폴 ───│  ├ /api/inbox  지시 내주기     │
  │   hub-todo.sh / hub-file.sh       │          │  ├ /api/files  파일 서버       │
- │ aihub CLI ─ claude --bg ─▶ 세션     │          │  ├ /api/todos  할 일           │
+ │ marudeck CLI ─ claude --bg ─▶ 세션     │          │  ├ /api/todos  할 일           │
  └───────────────────────────────────┘          │  ├ /api/tools  도구            │
  ┌──────────── 컴퓨터 B ─────────────┐          │  ├ sqlite (data/hub.db)        │
  │ (join.sh로 붙인 기기, 같은 훅)      │── HTTP ─▶│  └ 웹소켓 /ws ──┐              │
@@ -29,7 +29,7 @@
 | `server/index.mjs` | 허브 서버 하나. 의존성은 `ws`뿐. `node server/index.mjs selftest`로 자체 검사 |
 | `web/` | 화면(빌드 없음: `index.html`, `app.js`, `style.css`)과 훅 스크립트(`hub-hook.sh`, `hub-todo.sh`, `hub-file.sh`, `hub-task.sh`, `hub-ask.sh`, `join.sh`) |
 | `server/trash.mjs` | 휴지통(지우거나 덮어쓴 파일) |
-| `cli/aihub.mjs` | `aihub` 명령 |
+| `cli/marudeck.mjs` | `marudeck` 명령 |
 | `install.sh` | 한 줄 설치 |
 | `site/` | 소개 사이트(정적 파일, 한국어 `/`, 영어 `/en/`). 빌드 없음 |
 | `test/demo.mjs` | 지어낸 자료로 채운 시험 허브(화면 사진용) |
@@ -54,7 +54,7 @@ sqlite 한 파일(`data/hub.db`), 올린 파일(`data/files/`), 휴지통(`data/
 
 ## HTTP API
 
-인증: **토큰**(`Authorization: Bearer …`, 훅·스크립트) 또는 **로그인 쿠키**(화면, `aihub`).
+인증: **토큰**(`Authorization: Bearer …`, 훅·스크립트) 또는 **로그인 쿠키**(화면, `marudeck`).
 
 | 메서드·경로 | 인증 | 하는 일 |
 |---|---|---|

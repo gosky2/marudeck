@@ -1,7 +1,10 @@
 // Unit tests for the pure parts of the CLI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseArgs, parseEnv, makeEnv, mergeHooks, removeHooks, renderRole, displayName, roleDefaults, taskLine } from '../cli/aihub.mjs';
+import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { parseArgs, parseEnv, makeEnv, mergeHooks, removeHooks, renderRole, displayName, roleDefaults, taskLine } from '../cli/marudeck.mjs';
 
 test('parseArgs: positionals, --k v, --k=v, flags', () => {
   const { pos, opt } = parseArgs(['pm', '--role', 'pm', '--rc', '--dir=/tmp/x y', '--', '--not-an-opt']);
@@ -51,4 +54,10 @@ test('roleDefaults: role entry, overridden by flags', () => {
 
 test('taskLine', () => {
   assert.equal(taskLine({ id: 3, state: 'done', title: 'icons', owner_name: '[pc] design', result: '3 icons', paths: 'img/' }), 'T3 [done] icons — [pc] design | 3 icons | img/');
+});
+
+test('the aihub command from before the rename still runs', () => {
+  const f = fileURLToPath(new URL('../cli/aihub.mjs', import.meta.url));
+  if (process.platform !== 'win32') assert.ok(fs.statSync(f).mode & 0o100, 'npm link runs this file directly');
+  assert.match(spawnSync(process.execPath, [f, '--version'], { encoding: 'utf8' }).stdout, /^\d+\.\d+\.\d+/);
 });

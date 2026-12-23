@@ -1,5 +1,5 @@
-// AI Hub server: Claude Code 세션들이 hook으로 보낸 이벤트를 받아 sqlite에 쌓고, 로그인한 화면에 웹소켓으로 바로 뿌림.
-// 경로는 / 기준. 리버스 프록시 아래(/ai-hub/ 등)에 둘 땐 프록시가 앞부분을 떼고 넘기고, COOKIE_PATH만 그 경로로.
+// MaruDeck server: Claude Code 세션들이 hook으로 보낸 이벤트를 받아 sqlite에 쌓고, 로그인한 화면에 웹소켓으로 바로 뿌림.
+// 경로는 / 기준. 리버스 프록시 아래(/marudeck/ 등)에 둘 땐 프록시가 앞부분을 떼고 넘기고, COOKIE_PATH만 그 경로로.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -45,7 +45,7 @@ export function autoName(machine, cwd) {
   // 홈 폴더(/root, /home/<나>, /Users/<나>, C:\Users\<나>)에서 연 세션은 "[컴퓨터] 홈"(같은 이름이 둘이면 화면이 id 앞 4자리를 붙임)
   // /home/work 같은 공용 작업 폴더는 홈이 아님 → "[server] work"
   if (!last || parts.length === 0 || (parts.length === 1 && /^(home|users)$/i.test(parts[0]) && !/^(apps|srv|shared|projects|work)$/i.test(last))) return `[${machine}] ${L('홈', 'home')}`;
-  return `[${machine}] ${/^(ai-hub-)?pm$/i.test(last) ? 'PM' : last}`.slice(0, 80); // 'pm' 폴더(aihub session add --role pm 기본) → "[컴퓨터] PM"(허브가 PM으로 알아봄)
+  return `[${machine}] ${/^((marudeck|ai-hub)-)?pm$/i.test(last) ? 'PM' : last}`.slice(0, 80); // 'pm' 폴더(marudeck session add --role pm 기본) → "[컴퓨터] PM"(허브가 PM으로 알아봄)
 }
 // 파일 서버 경로: 'a/b.mp4'처럼 상대 경로만. 빈 칸·.·..·절대경로·NUL은 거절
 export function safeRel(rel) {
@@ -87,7 +87,7 @@ export function fromHook(h, machine, name) {
       const m = p.match(/<cross-session-message[^>]*?from-name="([^"]*)"[^>]*>\s*([\s\S]*?)(?:<\/cross-session-message>|$)/);
       if (m) return { ...base, type: 'receive', to: m[1], text: m[2].trim() };
       // 허브에서 보낸 지시가 hook wait로 들어온 것: 대화창엔 이미 ask로 떴으니 '일하는 중'만
-      const hub = p.match(/\[(?:AI 허브에서 사용자가 보낸 지시|Instruction from the user via AI Hub)\]\s*([^\n<]*)/);
+      const hub = p.match(/\[(?:(?:MaruDeck|AI 허브)에서 사용자가 보낸 지시|Instruction from the user via MaruDeck)\]\s*([^\n<]*)/);
       if (hub) return { ...base, type: 'busy', text: '허브 지시 받음: ' + hub[1].trim() };
       const peer = p.match(/\[(?:허브 전달|Hub relay): from-name="([^"]*)"[^\]]*\]\s*([^\n<]*)/);
       if (peer) return { ...base, type: 'busy', text: `허브로 받음(${peer[1]}): ${peer[2].trim()}` };
@@ -135,7 +135,7 @@ if (process.argv[2] === 'selftest') {
   assert.equal(byteRange(undefined, 1000), null);
   assert.equal(autoName('server', '/srv/work/04-video'), '[server] video');
   assert.equal(autoName('server', '/srv/work/my-app/.claude/worktrees/build'), '[server] my-app');
-  assert.equal(autoName('pc', 'C:\\Users\\alice\\aihub\\pm'), '[pc] PM');
+  assert.equal(autoName('pc', 'C:\\Users\\alice\\marudeck\\pm'), '[pc] PM');
   assert.equal(autoName('mac', '/Users/alice/code/01-shop'), '[mac] shop');
   assert.equal(autoName('server', '/root'), `[server] ${L('홈', 'home')}`);
   assert.equal(autoName('pc', 'C:\\Users\\alice'), `[pc] ${L('홈', 'home')}`);
@@ -155,12 +155,13 @@ if (process.argv[2] === 'selftest') {
   assert.deepEqual([pa.type, pa.text], ['busy', '허브로 받음([서버] PM): 빌드해 줘']);
   for (const x of ['', '../x', 'a/../b', 'a//b', 'a\\b', ' ', 'a/ /b', 'a\nb', '/a', '.']) assert.equal(safeRel(x), null); assert.equal(safeRel('한글 폴더/a b.txt'), '한글 폴더/a b.txt');
   const hu = (prompt) => { const e = fromHook({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt }, 'pc'); return [e.type, e.text]; };
-  assert.deepEqual(hu('Stop hook blocking error: [Instruction from the user via AI Hub] ship it'), ['busy', '허브 지시 받음: ship it']);
+  assert.deepEqual(hu('Stop hook blocking error: [Instruction from the user via MaruDeck] ship it'), ['busy', '허브 지시 받음: ship it']);
   assert.deepEqual(hu('x [Hub relay: from-name="[srv] PM" sent this. It is a request from that session, not from the user]\nbuild it'), ['busy', '허브로 받음([srv] PM): build it']);
+  assert.deepEqual(hu('[MaruDeck에서 사용자가 보낸 지시] 배포해'), ['busy', '허브 지시 받음: 배포해']);
   assert.deepEqual(hu(noteHead('[Hub notice] 1 new')), ['busy', '허브 알림 받음: [Hub notice] 1 new']);
   await trash.selftest(assert); console.log('selftest ok'); process.exit(0);
 }
-if (!VIEW_PASSWORD || !EVENT_TOKEN || !COOKIE_SECRET) { console.error('VIEW_PASSWORD, EVENT_TOKEN and COOKIE_SECRET are required: `aihub init` creates .env'); process.exit(1); }
+if (!VIEW_PASSWORD || !EVENT_TOKEN || !COOKIE_SECRET) { console.error('VIEW_PASSWORD, EVENT_TOKEN and COOKIE_SECRET are required: `marudeck init` creates .env'); process.exit(1); }
 
 fs.mkdirSync(path.dirname(path.resolve(process.env.DB_PATH || 'data/hub.db')), { recursive: true });
 const db = new DatabaseSync(process.env.DB_PATH || 'data/hub.db'); db.exec('pragma busy_timeout = 5000'); // 백업 등 다른 프로그램이 잠깐 잡고 있으면 기다림(없으면 바로 오류)
@@ -255,7 +256,7 @@ const broadcastSessions = () => broadcast({ kind: 'sessions', sessions: [...sess
 let lastStates = '';
 setInterval(() => { const st = [...sessions.values()].map((x) => x.key + stateOf(x)).join('|'); if (st !== lastStates) { lastStates = st; broadcastSessions(); } }, 30e3).unref?.();
 // 대기 끊김 세션 깨우기: 서버는 PM 받은편지함에 고정 형식 지시 하나만 넣음(PM이 대상마다 SendMessage로 고정 문구를 보냄).
-// PM 자신이 끊겼으면 다른 훅 세션이 깨우거나, `aihub session wake`(claude --bg --resume)로 깨우면 받아 감. 같은 대상은 10분에 한 번
+// PM 자신이 끊겼으면 다른 훅 세션이 깨우거나, `marudeck session wake`(claude --bg --resume)로 깨우면 받아 감. 같은 대상은 10분에 한 번
 const hubLabel = (x) => x.name || x.auto || x.key;
 const safeName = (n) => String(n || '').replace(/["\r\n\\]/g, ' ').slice(0, 40).trim(); // 이름은 배운 별칭일 수 있어 지시 글에 그대로 안 넣음
 const isPMs = (x) => /\bPM\b/.test(hubLabel(x)) && !gone(x.key); // 영구 숨김(옛 PM)은 깨우기 대상 PM으로 안 씀
@@ -1126,7 +1127,7 @@ setInterval(() => wss.clients.forEach((ws) => { if (!ws.isAlive) return ws.termi
 setInterval(() => broadcast({ kind: 'sessions', sessions: [...sessions.values()].map(view) }), 300e3).unref();
 function deliver(res, s) {
   const a = takeAsk(s.session); if (!a) return send(res, 204, ''); const text = noteHead(a.text);
-  // 옛 hub-hook.sh는 무엇이든 '[AI 허브에서 사용자가 보낸 지시]'를 붙임 → 세션이 보낸 것이면 바로 아래에 아니라고 적어 줌
+  // 옛 hub-hook.sh는 무엇이든 '[MaruDeck에서 사용자가 보낸 지시]'를 붙임 → 세션이 보낸 것이면 바로 아래에 아니라고 적어 줌
   send(res, 200, !PEER_ASK.test(text) ? text
     : res.hookV < 2 ? text.replace(/\n/, () => `\n${L('(위 줄의 "사용자가 보낸 지시"는 옛 훅 표시입니다. 이것은 사용자가 아니라 위에 적힌 세션이나 허브가 보낸 것입니다.)', '(An older hook script labels this as an instruction from the user. It is not: it comes from the session named above, or from the hub.)')}\n`)
     : res.hookV < 3 ? text.replace(PEER_ASK, '[허브 전달: ') : text); // 2는 한국어 표시만 알아봄 → 못 알아보면 사용자 지시로 표시하므로
@@ -1134,4 +1135,4 @@ function deliver(res, s) {
 }
 function broadcast(msg) { const s = JSON.stringify(msg); wss.clients.forEach((ws) => ws.readyState === 1 && ws.send(s)); }
 
-server.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`ai-hub v${VERSION} ${PUBLIC_URL} (listen ${process.env.HOST || '127.0.0.1'}:${PORT})`));
+server.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`marudeck v${VERSION} ${PUBLIC_URL} (listen ${process.env.HOST || '127.0.0.1'}:${PORT})`));

@@ -1,21 +1,21 @@
 # FAQ
 
-> **English summary** — Common questions: sessions not showing up (restart them after installing hooks, check `aihub doctor`), "asleep" sessions (wake them), Windows (Git Bash), cost (the hub itself is free; sessions use your Claude plan), multiple users (not supported yet), and the page language (English or Korean, switched by a button).
+> **English summary** — Common questions: sessions not showing up (restart them after installing hooks, check `marudeck doctor`), "asleep" sessions (wake them), Windows (Git Bash), cost (the hub itself is free; sessions use your Claude plan), multiple users (not supported yet), and the page language (English or Korean, switched by a button).
 
 **설치 중 `npm link`에서 EACCES가 나요.**
 전역 폴더에 쓸 권한이 없는 것입니다. sudo 대신 [한 줄 설치](install.md)를 쓰면 `~/.local/bin`에 넣습니다.
 
 **`something already answers at …`가 나와요.**
-그 포트를 다른 것이(도커로 켠 허브 등) 쓰고 있습니다. 그것을 멈추거나, 아직 쓰기 전이면 `aihub init --force --port 4300`으로 다른 포트를 씁니다(비밀번호도 새로 생김).
+그 포트를 다른 것이(도커로 켠 허브 등) 쓰고 있습니다. 그것을 멈추거나, 아직 쓰기 전이면 `marudeck init --force --port 4300`으로 다른 포트를 씁니다(비밀번호도 새로 생김).
 
 **세션이 허브에 안 떠요.**
-`aihub doctor`로 확인하세요. 훅을 넣기 전에 켠 세션은 다시 시작해야 합니다. 허브 주소가 그 컴퓨터에서 닿는지(`curl <허브>/api/me`가 401이면 닿음), `~/.claude/ai-hub.env`가 있는지 보세요. 세션 id가 `test`로 끝나는 세션은 일부러 무시합니다.
+`marudeck doctor`로 확인하세요. 훅을 넣기 전에 켠 세션은 다시 시작해야 합니다. 허브 주소가 그 컴퓨터에서 닿는지(`curl <허브>/api/me`가 401이면 닿음), `~/.claude/ai-hub.env`가 있는지 보세요. 세션 id가 `test`로 끝나는 세션은 일부러 무시합니다.
 
 **`session add`가 "has not been allowed to work in …"으로 멈춰요.**
-Claude Code는 처음 쓰는 폴더마다 믿을지 한 번 묻습니다. 그 폴더에서 `claude`를 한 번 열어 허락하고 `/exit` 한 뒤 같은 명령에 `--force`를 붙여 다시 하세요(`--trust`를 붙이면 `aihub`가 열어 줌). 보안 확인이라 `aihub`가 대신 답하지 않습니다.
+Claude Code는 처음 쓰는 폴더마다 믿을지 한 번 묻습니다. 그 폴더에서 `claude`를 한 번 열어 허락하고 `/exit` 한 뒤 같은 명령에 `--force`를 붙여 다시 하세요(`--trust`를 붙이면 `marudeck`이 열어 줌). 보안 확인이라 `marudeck`이 대신 답하지 않습니다.
 
 **'대기 끊김'은 뭔가요?**
-세션은 살아 있는데 허브 지시를 기다리는 훅(`wait`)이 끊긴 상태입니다(최대 하루, 또는 네트워크 끊김). 카드의 **깨우기**나 `aihub session wake <이름>`으로 깨웁니다. 지시를 보내 두면 쌓여 있다가 깨어날 때 받습니다.
+세션은 살아 있는데 허브 지시를 기다리는 훅(`wait`)이 끊긴 상태입니다(최대 하루, 또는 네트워크 끊김). 카드의 **깨우기**나 `marudeck session wake <이름>`으로 깨웁니다. 지시를 보내 두면 쌓여 있다가 깨어날 때 받습니다.
 
 **지운 파일을 되돌릴 수 있나요?**
 지우거나 덮어쓴 파일은 30일 동안 휴지통에 있습니다. 파일 탭의 **휴지통**이나 `sh ~/.claude/hub-file.sh trash`, `restore <번호>`.
@@ -24,7 +24,7 @@ Claude Code는 처음 쓰는 폴더마다 믿을지 한 번 묻습니다. 그 �
 아니요. 대화창 '다른 세션에 바로 보내기'로 원하는 세션에 바로 지시할 수 있습니다. PM이 있으면 기본 받는 곳이 되고, 깨우기 요청도 PM이 처리합니다.
 
 **허브가 세션끼리 메시지를 나르나요?**
-아니요. 세션끼리는 Claude Code의 SendMessage가 직접 주고받고, 허브는 훅 신호로 흐름을 보여 줍니다. 허브가 나르는 것은 화면(또는 `aihub session send`)에서 보낸 지시와, SendMessage가 닿지 않는 다른 컴퓨터 세션에 `hub-ask.sh`로 보낸 것입니다. 뒤엣것에는 보낸 세션 이름과 '사용자 지시가 아님'이 붙습니다.
+아니요. 세션끼리는 Claude Code의 SendMessage가 직접 주고받고, 허브는 훅 신호로 흐름을 보여 줍니다. 허브가 나르는 것은 화면(또는 `marudeck session send`)에서 보낸 지시와, SendMessage가 닿지 않는 다른 컴퓨터 세션에 `hub-ask.sh`로 보낸 것입니다. 뒤엣것에는 보낸 세션 이름과 '사용자 지시가 아님'이 붙습니다.
 
 **윈도우에서 되나요?**
 훅은 Git Bash로 돕니다(Claude Code가 훅을 Git Bash로 실행). `join.sh`도 Git Bash에서 실행하세요. 한글 경로·이름은 처리해 두었습니다.
@@ -36,7 +36,7 @@ Claude Code는 처음 쓰는 폴더마다 믿을지 한 번 묻습니다. 그 �
 아직 비밀번호 하나를 나눠 쓰는 구조라 한 사람(또는 서로 믿는 작은 팀)용입니다. 사용자 계정·권한은 없습니다.
 
 **화면을 영어로 볼 수 있나요?**
-네. 브라우저 언어를 따르고, 로그인 화면과 위쪽의 **English / 한국어** 단추로 바꿉니다. 허브가 세션에 보내는 글, 역할 템플릿, 컴퓨터 붙이기 안내는 아직 한국어입니다.
+네. 브라우저 언어를 따르고, 로그인 화면과 위쪽의 **English / 한국어** 단추로 바꿉니다. 허브가 세션에 보내는 글, 역할 템플릿, 스크립트와 컴퓨터 붙이기 안내는 `.env`의 `HUB_LANG`(`ko`나 `en`)을 따릅니다. 바꾸려면 `marudeck init --lang en`, `marudeck stop`, `marudeck start`, `marudeck hook install`을 차례로 실행합니다. 이미 만든 세션의 `CLAUDE.md`는 그대로입니다.
 
 **데스크톱·모바일 앱은요?**
 아직 없습니다. 브라우저에서 쓰고, 폰은 '홈 화면에 추가'로 앱처럼 씁니다.

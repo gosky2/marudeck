@@ -1,7 +1,9 @@
 node_modules/
 data/
 .env
+marudeck.config.json
 aihub.config.json
+.marudeck/
 .aihub/
 *.log
 .claude/

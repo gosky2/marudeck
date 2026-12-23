@@ -2,11 +2,15 @@
 
 ## [0.1.2] - unreleased
 
+### Renamed
+- AI Hub is now **MaruDeck** (maru: the wooden floor where everyone gathers in a Korean house; deck: where a ship is run from). The command is `marudeck` and the repository is `gosky2/marudeck`; the old address redirects.
+- Nothing to do on an existing install: after `git pull` (or running `install.sh`) your data, password, hooks and connected machines stay as they are. The `aihub` command from `npm link`, `aihub.config.json`, `.aihub/` and `AIHUB_*` variables keep working. `~/.claude/ai-hub.env`, `AI_HUB_*` and the `hub-*.sh` script names did not change.
+
 ### Added
 - `install.sh`: one-line install and update without sudo.
 - Trash: deleted and overwritten files are kept for 30 days. "휴지통" in the files tab, `hub-file.sh trash` / `restore <n>`.
 - Questions with choices from a session to the user: `hub-todo.sh ask "…" --choices "*a|b"`. `hub-todo.sh show <n>` tells what was decided and when it was delivered.
-- The web page in English as well as Korean. It follows the browser language; a button switches it.
+- English as well as Korean. The web page follows the browser language and has a button. What the hub writes to sessions, the scripts, role files and the join script follow `HUB_LANG` in `.env` (`en` or `ko`), set on install from your computer's language; change it with `marudeck init --lang en|ko`.
 - `hub-ask.sh`: a session can write to a session on another machine through the hub; the receiver sees who sent it and that it is not a user instruction.
 - Session names set with `/rename` or `--name` show up in the hub, plus one line of recent tool activity.
 - `test/demo.mjs`: a throwaway hub with made-up data. `site/`: the introduction site.
@@ -14,7 +18,7 @@
 ### Changed
 - Answers and approvals are delivered before other queued instructions, several at once; late ones are reported to the PM once.
 - Messages the hub writes itself (wake requests, notices) are no longer labelled as user instructions.
-- `aihub start` stops with a clear message when something else already answers on the port.
+- `marudeck start` stops with a clear message when something else already answers on the port.
 
 ### Fixed
 - Running the hook install again no longer overwrites the backup of your original `~/.claude/settings.json`.

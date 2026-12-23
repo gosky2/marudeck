@@ -1,6 +1,6 @@
-// AI 허브 화면: /api/state로 처음 그리고, /ws로 이벤트를 받아 바로 반영
+// MaruDeck 화면: /api/state로 처음 그리고, /ws로 이벤트를 받아 바로 반영
 const $ = (id) => document.getElementById(id);
-const BASE = location.pathname.replace(/[^/]*$/, ''); // '/' 또는 프록시 아래 '/ai-hub/'
+const BASE = location.pathname.replace(/[^/]*$/, ''); // '/' 또는 프록시 아래 '/marudeck/'
 const api = (p, o) => fetch(BASE + 'api/' + p, { credentials: 'same-origin', ...o });
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STATE_WORD = { busy: T('일하는 중'), idle: T('쉬는 중'), asleep: T('대기 끊김'), offline: T('끊김') }; // 대기 끊김 = 세션은 있는데 허브 지시를 못 받음(깨워야 함)
@@ -560,7 +560,7 @@ function renderSessions() {
   $('sessionList').innerHTML = list.length ? list.map((s) => `<li data-k="${esc(s.key)}" class="${old(s) ? 'old' : ''}${isPM(s) ? ' pm' : ''}" title="${T('눌러서 이 세션에 지시')}">
       <span class="dot ${s.state}" title="${STATE_WORD[s.state]}"></span><b>${esc(label(s))}</b><span class="when">${esc(s.machine)}, ${ago(s.last)}<button type="button" class="hide-x" data-rename aria-label="${T`${esc(label(s))} 이름 바꾸기`}" title="${T('이름 바꾸기')}">✎</button><button type="button" class="hide-x" data-hide aria-label="${T`${esc(label(s))} 숨기기`}" title="${T('숨기기(새 활동이 오면 다시 보임)')}">×</button></span>
       ${s.desc ? `<span class="desc" title="${esc(s.desc)}">${esc(s.desc)}</span>` : ''}<span class="doing">${esc(STATE_WORD[s.state])}${s.doing ? ' — ' + esc(S(first(s.doing))) : ''}</span></li>`).join('')
-    : `<li class="empty">${T('아직 들어온 세션이 없습니다. aihub hook install로 훅을 넣으면 여기에 뜹니다.')}</li>`;
+    : `<li class="empty">${T('아직 들어온 세션이 없습니다. marudeck hook install로 훅을 넣으면 여기에 뜹니다.')}</li>`;
 }
 // ---- 대화(카톡처럼) ----
 // 내 지시(터미널에서 친 것·허브에서 보낸 것)는 오른쪽, 세션 답과 세션끼리 주고받은 말은 왼쪽
@@ -569,7 +569,7 @@ const initial = (n) => (n || "?").replace(/^\[[^\]]*\]\s*/, "").slice(0, 2); // 
 // 시스템 태그 지우기(서버 stripSys와 같음, 0.1.5 전에 저장된 글용)
 const SYS = '(?:task-notification|system-reminder|local-command-[\\w-]+|command-[\\w-]+)';
 const stripSys = (t) => String(t || '').replace(new RegExp(`<(${SYS})\\b[^>]*>[\\s\\S]*?</\\1>`, 'g'), '').replace(new RegExp(`</?${SYS}\\b[^>]*>`, 'g'), '').trim();
-const HUB_ASK = /\[(AI 허브에서 사용자가 보낸 지시|Instruction from the user via AI Hub)\]/;
+const HUB_ASK = /\[((MaruDeck|AI 허브)에서 사용자가 보낸 지시|Instruction from the user via MaruDeck)\]/;
 // 작은 마크다운: 먼저 전부 이스케이프하고 나서 굵게·코드·코드 블록·목록·제목·표·링크(http/https만)만 태그로 바꿈
 function inline(s) {
   const codes = [];
