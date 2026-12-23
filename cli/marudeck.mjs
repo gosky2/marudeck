@@ -231,8 +231,8 @@ function cmdHook(sub, opt) {
   } else if (sub === 'uninstall') {
     if (fs.existsSync(sf)) {
       fs.copyFileSync(sf, sf + '.bak-ai-hub');
-      const { settings, removed } = removeHooks(readJson(sf, {}));
-      writeJson(sf, settings); out(`removed ${removed} hub hook entries from ${sf}`);
+      const { settings } = removeHooks(readJson(sf, {}));
+      writeJson(sf, settings); out(`removed the hub hooks from ${sf} (the file before this is kept as settings.json.bak-ai-hub)`);
     }
     for (const f of [...HOOK_FILES, 'ai-hub.env', '.hub-auth']) fs.rmSync(path.join(CLAUDE_DIR, f), { force: true });
     out('removed hub scripts and ai-hub.env');

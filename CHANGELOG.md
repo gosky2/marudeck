@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- `marudeck hook uninstall` says where the backup of `settings.json` is, instead of a count that did not match the one from install.
+
 ## [0.1.2] - 2026-12-23
 
 ### Renamed
