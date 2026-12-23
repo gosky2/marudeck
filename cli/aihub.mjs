@@ -14,7 +14,7 @@ const HOME = os.homedir();
 const CLAUDE_DIR = process.env.AIHUB_CLAUDE_DIR || path.join(HOME, '.claude'); // tests point this at a temp dir
 const CLAUDE = process.env.AIHUB_CLAUDE_BIN || 'claude';
 const STATE_DIR = path.join(ROOT, '.aihub');
-const HOOK_FILES = ['hub-hook.sh', 'hub-todo.sh', 'hub-file.sh', 'hub-task.sh'];
+const HOOK_FILES = ['hub-hook.sh', 'hub-todo.sh', 'hub-file.sh', 'hub-task.sh', 'hub-ask.sh'];
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,39}$/u;
 const BASE_MARK = '## 공통 규칙 (모든 역할)'; // first heading of roles/_base.md, marks a CLAUDE.md written by aihub
 
@@ -119,7 +119,7 @@ function cmdInit(opt) {
     writeJson(cf, c);
     out(`wrote aihub.config.json (machine "${c.machine}", workspace ${c.workspace})`);
   }
-  out('next: aihub start  →  aihub hook install  →  aihub session add pm --role pm');
+  out('next: aihub start  →  aihub hook install  →  aihub session add pm --role pm --trust');
 }
 
 // ---------- start / stop / status ----------
@@ -131,6 +131,7 @@ async function cmdStart(opt) {
   if (opt.docker) { const r = spawnSync('docker', ['compose', 'up', '-d', '--build'], { cwd: ROOT, stdio: 'inherit' }); process.exit(r.status ?? 1); }
   const pid = +readJson(pidFile(), 0);
   if (pid && alive(pid)) return out(`hub already running (pid ${pid}) at ${config().hubUrl}`);
+  if (await ping()) die(`something already answers at ${config().hubUrl} — the hub may be running in Docker or under another account. Stop it, or pick another port: aihub init --force --port 4300`);
   const args = ['--no-warnings', `--env-file=${envFile()}`, path.join(ROOT, 'server/index.mjs')];
   if (opt.fg) { const r = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit' }); process.exit(r.status ?? 1); }
   fs.mkdirSync(STATE_DIR, { recursive: true });
@@ -144,11 +145,13 @@ async function cmdStart(opt) {
   }
   die('hub did not answer — see .aihub/hub.log');
 }
-function cmdStop(opt) {
+async function cmdStop(opt) {
   if (opt.docker) { const r = spawnSync('docker', ['compose', 'down'], { cwd: ROOT, stdio: 'inherit' }); process.exit(r.status ?? 1); }
   const pid = +readJson(pidFile(), 0);
   if (!pid || !alive(pid)) return out('hub is not running (as started by aihub start)');
-  process.kill(pid); fs.rmSync(pidFile(), { force: true }); out(`hub stopped (pid ${pid})`);
+  process.kill(pid);
+  for (let i = 0; i < 25 && alive(pid); i++) await new Promise((r) => setTimeout(r, 200)); // so that `start` right after finds the port free
+  fs.rmSync(pidFile(), { force: true }); out(`hub stopped (pid ${pid})`);
 }
 async function cmdStatus() {
   const c = config(), st = await ping();
@@ -202,8 +205,8 @@ function cmdHook(sub, opt) {
     fs.mkdirSync(CLAUDE_DIR, { recursive: true });
     for (const f of HOOK_FILES) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(CLAUDE_DIR, f));
     fs.writeFileSync(path.join(CLAUDE_DIR, 'ai-hub.env'), `AI_HUB_TOKEN=${token}\nAI_HUB_MACHINE=${machine}\nAI_HUB_URL=${c.hubUrl}\n`, { mode: 0o600 });
-    if (fs.existsSync(sf)) fs.copyFileSync(sf, sf + '.bak-ai-hub');
     const { settings, added } = mergeHooks(readJson(sf, {}));
+    if (added && fs.existsSync(sf)) fs.copyFileSync(sf, sf + '.bak-ai-hub'); // an update must not replace the pre-hub backup
     writeJson(sf, settings);
     out(`hooks ${added ? `added (${added} events)` : 'already present'} in ${sf}; scripts and ai-hub.env in ${CLAUDE_DIR}`);
     out('new Claude Code sessions on this machine now show up in the hub (restart sessions that are already open)');
@@ -219,7 +222,7 @@ function cmdHook(sub, opt) {
 }
 function cmdJoinCommand() {
   const c = config();
-  out('Run this in a terminal on the other machine (Git Bash on Windows), then approve the code in the hub "할 일" tab:');
+  out('Run this in a terminal on the other machine (Git Bash on Windows), then approve the code in the hub "내 할 일" tab:');
   out(`  curl -fsSL ${c.hubUrl}/join.sh | sh -s -- "<machine-name>"`);
   if (/localhost|127\.0\.0\.1/.test(c.hubUrl)) out('note: the hub URL is localhost — set PUBLIC_URL in .env (and HOST=0.0.0.0 or a reverse proxy) so other machines can reach it');
 }
@@ -302,7 +305,7 @@ async function cmdSession(sub, pos, opt) {
       spawnSync(CLAUDE, [], { cwd: dir, stdio: 'inherit' });
       r = spawnSync(CLAUDE, args, { cwd: dir, encoding: 'utf8' });
     }
-    if (r.error || r.status !== 0) die(`claude did not start: ${(r.stderr || r.error?.message || '').trim().slice(0, 400)}`);
+    if (r.error || r.status !== 0) die(r.error?.code === 'ENOENT' ? `cannot run "${CLAUDE}" — install Claude Code and log in (aihub doctor shows how)` : `claude did not start: ${(r.stderr || r.error?.message || '').trim().slice(0, 400)}`);
     const id = bgIdOf(r.stdout);
     reg[name] = { role: roleName, dir, machine: c.machine, display: full, bgId: id, created: new Date().toISOString() };
     writeJson(sessionsFile(), reg);
@@ -423,7 +426,7 @@ async function cmdDoctor() {
   const [maj, min] = process.versions.node.split('.').map(Number);
   ok(maj > 22 || (maj === 22 && min >= 13), `node ${process.versions.node} (needs 22.13+)`, 'install Node.js 22.13 or newer');
   const cv = spawnSync(CLAUDE, ['--version'], { encoding: 'utf8' });
-  ok(!cv.error && cv.status === 0, `claude ${(cv.stdout || '').trim() || 'not found'}`, 'install Claude Code (https://docs.anthropic.com/en/docs/claude-code)');
+  ok(!cv.error && cv.status === 0, `claude ${(cv.stdout || '').trim() || 'not found'}`, 'install Claude Code: curl -fsSL https://claude.ai/install.sh | bash   (or: npm install -g @anthropic-ai/claude-code)');
   if (!cv.error) { const as = spawnSync(CLAUDE, ['auth', 'status'], { encoding: 'utf8' }); ok(/"loggedIn"\s*:\s*true/.test(as.stdout || ''), 'claude logged in', 'run: claude auth login'); }
   ok(!spawnSync('curl', ['--version'], { stdio: 'ignore' }).error, 'curl available (used by the hooks)', 'install curl');
   ok(!!loadEnv(), '.env present', 'aihub init');

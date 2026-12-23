@@ -2,7 +2,7 @@
 # 새 기기를 AI 허브에 붙이기 — 그 기기의 터미널(윈도우는 Git Bash)에서 사용자가 직접 실행:
 #   curl -fsSL <허브 주소>/join.sh | sh -s -- "기기이름"   (허브가 이 파일을 줄 때 기본 주소를 자기 주소로 바꿔 줌)
 # 하는 일(여러 번 돌려도 같음):
-#   1) 토큰이 없으면 허브에 승인 요청 → 화면 '할 일'에서 코드 확인 후 '했어요' → 이 기기 전용 토큰을 받아 ~/.claude/ai-hub.env(600)에 저장
+#   1) 토큰이 없으면 허브에 승인 요청 → 화면 '내 할 일'에서 코드 확인 후 '했어요' → 이 기기 전용 토큰을 받아 ~/.claude/ai-hub.env(600)에 저장
 #   2) ~/.claude/hub-hook.sh·hub-todo.sh·hub-file.sh 받기(새 버전으로 덮어씀)
 #   3) ~/.claude/settings.json에 허브 훅 5종 추가(이미 있으면 그대로, 다른 설정은 안 건드림, 바꾸기 전 settings.json.bak-ai-hub 백업)
 # 그 뒤 이 기기에서 새로 켜는 Claude 세션이 허브에 자동으로 뜸("[기기이름] 폴더").
@@ -25,7 +25,7 @@ else
   [ -n "$id" ] && [ -n "$code" ] || { say "허브 응답이 이상합니다: $R"; exit 1; }
   say ""
   say "  승인 코드: $code"
-  say "  AI 허브 화면 '할 일'에 '새 기기 붙이기 승인: \"$M\" (코드 $code)'가 올라갔습니다."
+  say "  AI 허브 화면 '내 할 일'에 '새 기기 붙이기 승인: \"$M\" (코드 $code)'가 올라갔습니다."
   say "  코드가 같은지 보고 '했어요'를 누르세요(15분 안). 기다리는 중…"
   T=; n=0
   while [ $n -lt 300 ]; do
@@ -44,12 +44,12 @@ else
 fi
 
 # 2) 스크립트
-for f in hub-hook.sh hub-todo.sh hub-file.sh hub-task.sh; do curl -fsSL "$URL/$f" -o "$D/$f.new" && mv "$D/$f.new" "$D/$f"; done
-say "스크립트 받음: ~/.claude/hub-hook.sh, hub-todo.sh, hub-file.sh, hub-task.sh"
+for f in hub-hook.sh hub-todo.sh hub-file.sh hub-task.sh hub-ask.sh; do curl -fsSL "$URL/$f" -o "$D/$f.new" && mv "$D/$f.new" "$D/$f"; done
+say "스크립트 받음: ~/.claude/hub-hook.sh, hub-todo.sh, hub-file.sh, hub-task.sh, hub-ask.sh"
 
 # 3) 훅(설정 합치기): python3 → python → node 중 되는 것으로
 S="$D/settings.json"
-[ -f "$S" ] && cp "$S" "$S.bak-ai-hub"
+if [ -f "$S" ] && ! grep -q hub-hook.sh "$S"; then cp "$S" "$S.bak-ai-hub"; fi # 다시 돌릴 때 처음 백업을 덮어쓰지 않게
 PY=; for p in python3 python; do "$p" -c 'import json' 2>/dev/null && PY=$p && break; done # 윈도우 python3은 스토어 바로가기일 수 있음
 if [ -n "$PY" ]; then
   "$PY" - "$S" <<'PY'

@@ -122,6 +122,7 @@
             <button type="button" data-view="grid" aria-pressed="true" aria-label="아이콘 보기"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg></button>
             <button type="button" data-view="list" aria-pressed="false" aria-label="목록 보기"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="2" width="14" height="2.5" rx="1"/><rect x="1" y="6.75" width="14" height="2.5" rx="1"/><rect x="1" y="11.5" width="14" height="2.5" rx="1"/></svg></button>
           </div>
+          <button type="button" id="trashBtn" class="ghost-btn">휴지통</button>
           <label class="up-btn">올리기<input id="filePick" type="file" multiple hidden></label>
         </div>
       </div>
@@ -194,6 +195,10 @@
     </div>
     <footer class="vw-foot"><span class="vw-gap"></span><button type="button" id="rnCancel">닫기</button><button type="submit" class="primary">저장</button></footer>
   </form>
+</dialog>
+<dialog id="trashDlg" class="viewer rename-dlg" aria-label="휴지통">
+  <header class="vw-head"><div class="vw-title"><b>휴지통</b><small>지우거나 덮어쓴 파일을 30일 동안 둡니다</small></div><button type="button" class="vw-x" id="trashClose">닫기</button></header>
+  <ul id="trashList" class="rn-body trash-list"></ul>
 </dialog>
 <dialog id="toolDlg" class="viewer rename-dlg" aria-label="도구">
   <form id="toolForm">

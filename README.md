@@ -1,45 +1,47 @@
 # AI Hub
 
-**여러 Claude Code 세션을 한 화면에서 보고, 지시하고, 파일을 나누는 작은 자체 호스팅 허브.**
+**내 컴퓨터나 서버에 설치해, 여러 Claude Code 세션을 한 화면에서 보고, 지시하고, 파일을 나누는 무료 도구.**
 [English](README.en.md)
 
 > 라이선스: [MIT](LICENSE)
 
 ![지도와 대화창](docs/images/map.png)
-<!-- 스크린샷 더 넣을 자리: docs/images/chat.png (대화), docs/images/files.png (파일) -->
+화면은 지어낸 예시 자료입니다. 직접 보려면: `npm ci && node test/demo.mjs`
 
 여러 컴퓨터에서 Claude Code 세션을 역할별로(PM·개발·배포·디자인…) 띄워 두면, 지금 누가 무엇을 하는지, 누가 누구에게 일을 맡겼는지, 어디서 막혔는지 알기 어렵습니다. AI Hub는 각 세션의 Claude Code **hook**이 보내는 신호를 모아 보여 주고, 브라우저에서 세션에 **지시를 보내고**, 세션이 사용자에게 맡긴 **할 일**을 받고, **파일**을 주고받게 해 줍니다.
 
 - **지도**: 세션 카드와 지금 오가는 일(지시·맡김·보고)
 - **대화**: 고른 세션(기본 PM)과 나의 대화, 첨부, `@도구` 붙이기
 - **진행**: 일 한 줄씩(지시됨·진행 중·완료), 세션별 토큰 사용량(추정)
-- **내 할 일**: 세션이 사용자에게 맡긴 일(승인·로그인·결제 등). 체크하면 그 세션이 이어서 진행
+- **내 할 일**: 세션이 사용자에게 맡긴 일(승인·질문·로그인 등). 누르면 그 세션이 이어서 진행. 승인은 로그인한 화면에서만
 - **작업**: 세션끼리 나눈 T번호 작업 보드. `@task`·`@done` 한 줄 메시지로 세션이 직접 고치고, PM은 바뀐 것만 받음
 - **세션 카드**: 세션마다 지금 하는 일·정한 것·남은 일·중요 파일. 대화가 길어지면 "정리하고 새로 시작"으로 같은 이름·폴더의 새 세션에 넘김
-- **파일**: 폴더·미리보기·끌어 놓기 올리기·옮기기·기한 있는 공유 링크
+- **파일**: 폴더·미리보기·끌어 놓기 올리기·옮기기·기한 있는 공유 링크·휴지통(30일)
 - **도구**: 자주 쓰는 방법·명령을 적어 두고 지시에 붙이기
 - **`aihub` CLI**: 허브 설치, 훅 설치, 역할(CLAUDE.md)을 가진 세션 띄우기·깨우기·멈추기
 
 ## 빠른 시작
 
-필요한 것: **Node.js 22.13+**, **Claude Code**(`claude auth login`으로 로그인), `curl`, `sh`(윈도우는 Git Bash).
+필요한 것: **Node.js 22.13+**, **git**, **curl**, **Claude Code**(윈도우는 Git Bash에서).
 
 ```sh
-git clone <this-repo> ai-hub && cd ai-hub
-npm ci && npm link          # `aihub` 명령 설치
-aihub init                  # .env(무작위 비밀번호·토큰)와 aihub.config.json 만들기 — 화면 비밀번호가 한 번 출력됨
-aihub start                 # http://localhost:4200 에서 허브 시작
-aihub hook install          # 이 컴퓨터의 Claude Code에 허브 훅 넣기 (~/.claude/settings.json 백업 후 합침)
+curl -fsSL https://raw.githubusercontent.com/gosky2/ai-hub/main/install.sh | sh
+```
+
+`~/ai-hub`에 받고, `aihub` 명령을 `~/.local/bin`에 넣고(sudo 없음), 허브를 켜고, 이 컴퓨터의 `~/.claude/settings.json`에 훅을 합칩니다(백업 남김). 화면 비밀번호가 한 번 출력됩니다. 같은 줄을 다시 실행하면 새 판으로 올립니다. 손으로 하려면 [설치](docs/install.md).
+
+```sh
+claude auth login           # 아직 로그인 전이면
 aihub session add pm --role pm --trust   # PM 세션을 백그라운드로 (~/aihub-sessions/pm). 처음 쓰는 폴더는 Claude가 한 번 신뢰를 물음
 aihub session add api --role dev --dir ~/code/my-api
 aihub doctor                # 전부 맞는지 점검
 ```
 
-브라우저에서 http://localhost:4200 을 열고 `aihub init`이 보여 준 비밀번호로 들어갑니다. 대화창에서 PM에게 일을 말하면 PM이 다른 세션에 나눠 맡깁니다.
+브라우저에서 http://localhost:4200 을 열고 설치할 때 나온 비밀번호로 들어갑니다. 대화창에서 PM에게 일을 말하면 PM이 다른 세션에 나눠 맡깁니다.
 
-Docker로: `aihub init && aihub start --docker` (또는 `docker compose up -d --build`).
+Docker로: [설치 문서의 Docker](docs/install.md#docker). 컴퓨터에 Node.js가 없어도 됩니다.
 
-다른 컴퓨터 붙이기: 허브를 그 컴퓨터에서 닿는 주소로 열고(`.env`의 `PUBLIC_URL`, `HOST`), `aihub join-command`가 알려 주는 한 줄을 그 컴퓨터에서 실행한 뒤 허브 '할 일'에서 승인 코드를 확인합니다.
+다른 컴퓨터 붙이기: 허브를 그 컴퓨터에서 닿는 주소로 열고(`.env`의 `PUBLIC_URL`, `HOST`), `aihub join-command`가 알려 주는 한 줄을 그 컴퓨터에서 실행한 뒤 허브 '내 할 일'에서 승인 코드를 확인합니다.
 
 ## 문서
 

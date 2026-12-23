@@ -4,19 +4,19 @@
 
 | Package | Version | License | Use |
 |---|---|---|---|
-| [ws](https://github.com/websockets/ws) | 8.18.0 | MIT | WebSocket server for live page updates |
+| [ws](https://github.com/websockets/ws) | 8.23.4 | MIT | WebSocket server for live page updates |
 
 Node.js built-ins only otherwise (`node:sqlite`, `node:http`, `node:crypto`, …). Node.js is MIT-licensed with bundled third-party components under their own licenses.
 
-The web page loads no third-party scripts, fonts or styles from the network.
+The web page and the site in `site/` load two font families from Google Fonts, Bricolage Grotesque and IBM Plex (both SIL Open Font License 1.1). They load no third-party scripts.
 
 ## Development only (not shipped)
 
 | Package | Version | License |
 |---|---|---|
-| eslint | 9.17.0 | MIT |
-| @eslint/js | 9.17.0 | MIT |
-| globals | 15.14.0 | MIT |
+| eslint | 10.17.0 | MIT |
+| @eslint/js | 10.0.1 | MIT |
+| globals | 17.15.1 | MIT |
 
 Their transitive dependencies are listed in `package-lock.json`; regenerate a full list with `npx license-checker --summary` when they change.
 

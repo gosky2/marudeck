@@ -27,14 +27,18 @@
 | 경로 | 무엇 |
 |---|---|
 | `server/index.mjs` | 허브 서버 하나. 의존성은 `ws`뿐. `node server/index.mjs selftest`로 자체 검사 |
-| `web/` | 화면(빌드 없음: `index.html`, `app.js`, `style.css`)과 훅 스크립트(`hub-hook.sh`, `hub-todo.sh`, `hub-file.sh`, `join.sh`) |
+| `web/` | 화면(빌드 없음: `index.html`, `app.js`, `style.css`)과 훅 스크립트(`hub-hook.sh`, `hub-todo.sh`, `hub-file.sh`, `hub-task.sh`, `hub-ask.sh`, `join.sh`) |
+| `server/trash.mjs` | 휴지통(지우거나 덮어쓴 파일) |
 | `cli/aihub.mjs` | `aihub` 명령 |
+| `install.sh` | 한 줄 설치 |
+| `site/` | 소개 사이트(정적 파일, 한국어 `/`, 영어 `/en/`). 빌드 없음 |
+| `test/demo.mjs` | 지어낸 자료로 채운 시험 허브(화면 사진용) |
 | `roles/` | 역할 템플릿(`_base.md` + 역할별) |
 | `test/` | 단위 테스트, 끝에서 끝까지 테스트(가짜 `claude`), 셸 문법 검사 |
 
 ## 데이터
 
-sqlite 한 파일(`data/hub.db`)과 올린 파일(`data/files/`).
+sqlite 한 파일(`data/hub.db`), 올린 파일(`data/files/`), 휴지통(`data/trash/`, 30일).
 
 | 표 | 내용 | 보관 |
 |---|---|---|

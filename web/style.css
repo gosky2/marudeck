@@ -824,3 +824,37 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* iOS가 글�
 .ctx-bar { width: 90px; height: 5px; border-radius: 999px; background: var(--rim); overflow: hidden; } .ctx-bar i { display: block; height: 100%; background: var(--flow); }
 .ctx.warn .ctx-bar i { background: #ffc56e; } .ctx.warn small { color: var(--busy); }
 .scard { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: #ffffff08; display: grid; gap: 3px; font-size: 13px; } .scard small { color: var(--mute); }
+/* 0.1.70 긴 세션 이름: 팝오버·대화 머리·안내 줄·보내기 단추가 칸 밖으로 안 나가게(말줄임 + title) */
+.node-pop { grid-template-columns: minmax(0, 1fr); } .node-pop > * { min-width: 0; }
+.chat-head .pm-who { flex: 1 1 auto; } #chatBackPM { white-space: nowrap; flex: none; }
+.composer, .composer > * { min-width: 0; }
+.ask-banner { overflow-wrap: anywhere; }
+.ask-banner b { display: inline-block; max-width: min(18em, 60%); vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-who b, .pm-who small { min-width: 0; }
+.cm .nm { max-width: 100%; }
+/* 0.1.71 메시지 전체 보기: WebKit(맥 앱·사파리)은 height:fit-content 창 안의 flex:1(기준 0) 본문을 0으로 접어 첫 줄만 보였음 → 본문은 내용 높이에서 줄어들게(flex 0 1 auto), 창은 화면의 80%까지 */
+.msg-view .mv-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+@media (min-width: 561px) { .viewer.msg-view { max-height: 80vh; max-height: min(80dvh, calc(100dvh - 32px)); } }
+/* 0.1.74 긴 명령·주소·공백 없는 글자가 대화 칸 밖으로 튀어나와 목록 전체가 옆으로 밀리던 것: 글은 칸 안에서 줄바꿈, 코드 블록·표만 그 안에서 가로 스크롤 */
+.chat-list, .todo-list, .jobs-list { overflow-x: hidden; }
+.chat-list > li, .cm .row, .cm .bb { min-width: 0; max-width: 100%; }
+.cm.sys, .cm.sys a, .cm .bb, .cm .bb code, .cm .nm, .cm .sum, .proto-r, .tk, .tk-title, .tk-f, .jb, .scard, .vw-md { overflow-wrap: anywhere; word-break: break-word; }
+.cm .bb pre code, .vw-md pre code { overflow-wrap: normal; word-break: normal; } /* 코드 블록은 줄바꿈 대신 블록 안 가로 스크롤 */
+/* 0.1.75 메시지 속 파일 서버 경로: 누르면 그 파일·폴더로 */
+a.fpath { text-decoration: none; } a.fpath code { text-decoration: underline; text-decoration-color: var(--flow); text-underline-offset: 2px; cursor: pointer; } a.fpath:hover code { color: var(--flow); }
+/* 휴지통 */
+.trash-list { list-style: none; margin: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.trash-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.trash-list li > div { min-width: 0; overflow-wrap: anywhere; display: grid; }
+.trash-list small { color: var(--mute); }
+.trash-list button, #trashBtn { flex: none; }
+/* 질문: 고를 답은 줄바꿈하고, 직접 쓰는 칸은 다음 줄에 */
+.td-act.ask { flex-wrap: wrap; }
+.td-act.ask input { flex: 1 1 100%; order: 1; }
+.td-act.ask [data-done], .td-act.ask [data-drop] { order: 2; }
+.td-act.ask [data-ans] { flex: 0 1 auto; overflow-wrap: anywhere; text-align: left; }
+.td-act.ask [data-ans]:not(.go) { background: none; color: var(--ink); border: 1px solid var(--flow); }
+/* 받는 이 단추는 잘리지 않게, 좁으면 옆의 고르는 칸이 줄어듦 */
+.ask-row #askSend { flex: none; }
+.ask-left { flex: 1 1 0; } .ask-tool { min-width: 0; flex: 0 1 auto; }
+.ask-left .link-btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }

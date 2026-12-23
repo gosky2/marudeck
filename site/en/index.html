@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Hub: your coding sessions on one screen</title>
+<meta name="description" content="A free tool you install on your own computer or server and use with Claude Code. See the sessions on all your machines, hand out work, approve and share files. MIT open source.">
+<meta name="theme-color" content="#1b1029">
+<meta property="og:title" content="AI Hub: your coding sessions on one screen">
+<meta property="og:description" content="A free tool you install on your own computer or server and use with Claude Code. See the sessions on all your machines, hand out work, approve and share files. MIT open source.">
+<meta property="og:type" content="website">
+<link rel="alternate" hreflang="ko" href="../">
+<link rel="icon" href="../img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="name" href="./"><img src="../img/icon.png" alt="" width="32" height="32">AI Hub</a>
+  <nav aria-label="Main"><a href="#screens">Screens</a><a href="#install">Install</a><a href="#docs">Docs</a><a href="#faq">FAQ</a><a class="keep" href="https://github.com/gosky2/ai-hub">GitHub</a><a class="keep" href="../" lang="ko" hreflang="ko">한국어</a></nav>
+</header>
+<main id="main">
+<section class="hero">
+  <div class="words"><h1>All your coding sessions, on one screen.</h1>
+  <p class="lead">AI Hub is a free tool you install on your own computer or server and use with Claude Code. See what the sessions on your laptop, desktop and server are doing, hand them work, approve what needs you, and pass files around.</p>
+  <div class="cmd"><pre><code>curl -fsSL https://raw.githubusercontent.com/gosky2/ai-hub/main/install.sh | sh</code></pre><button type="button" data-copy="Copied">Copy</button></div>
+  <p class="under">macOS, Linux, Windows (Git Bash). Needs Node.js 22.13+ and git. No sudo. The web page is in Korean for now; the command line is in English.</p></div>
+  <figure class="hand"><svg class="sky" viewBox="0 0 760 640" aria-hidden="true">
+    <path class="path" d="M380 320 C310 210 190 170 110 220"/><path class="path" d="M380 320 C430 170 540 90 650 120"/><path class="path" d="M380 320 C480 400 580 440 690 420"/><path class="path" d="M380 320 C340 450 240 540 130 540"/>
+    <circle r="6" cx="110" cy="220" fill="#b9a8da"/><text x="92" y="198">PM</text><circle r="6" cx="650" cy="120" fill="#ffc56e"/><text x="640" y="98">api</text><circle r="6" cx="690" cy="420" fill="#ffc56e"/><text x="678" y="454">web</text><circle r="6" cx="130" cy="540" fill="#b9a8da"/><text x="104" y="574">deploy</text>
+    <circle class="star" r="5" style="offset-path:path('M380 320 C310 210 190 170 110 220')"/><circle class="star b" r="5" style="offset-path:path('M690 420 C580 440 480 400 380 320')"/><circle class="star c" r="5" style="offset-path:path('M130 540 C240 540 340 450 380 320')"/></svg><img class="shot" src="../img/phone-en.webp" width="390" height="600" alt="The to-do screen on a phone, with one question and one approval request"><figcaption>Approve and answer from a phone browser too.</figcaption></figure>
+  <figure class="wide"><img class="shot" src="../img/hub-en.webp" width="1280" height="800" alt="The AI Hub screen: a map with five sessions around you on the left, a chat with the PM session on the right"><figcaption>The map shows who is doing what; the panel next to it is the chat with the chosen session. Every screen on this page shows made-up data. The interface is in Korean for now.</figcaption></figure>
+</section>
+<section id="screens">
+  <h2>One request, start to finish</h2><p>An example: adding search to a bookshop site.</p>
+  <div class="story"><ol><li style="--c:var(--me)"><h3>You tell the PM</h3><p>Type “I want search on the bookshop site” in the chat. The PM is a session whose role is to split up work. You can also skip it and write to any session.</p></li><li style="--c:var(--flow)"><h3>The PM hands it out</h3><p>It breaks the work up and messages the other sessions. On the map each message is a star in flight; on the work board each task gets a number, an owner and a state.</p></li><li style="--c:var(--busy)"><h3>Only decisions come to you</h3><p>Sessions put approvals and questions in your to-do list. Approve, reject or pick an answer and that session carries on. Approving only works from the signed-in page.</p></li><li style="--c:var(--flow)"><h3>The result comes back</h3><p>Finished tasks stay on the board with the result and where the files are. Open uploaded files right in the hub.</p></li></ol><figure><img class="shot" loading="lazy" src="../img/chat-en.webp" width="390" height="844" alt="A chat with the PM session on a phone: it splits the work into four and reports what is done"></figure></div>
+</section>
+<section>
+  <h2>What it does</h2>
+  <div class="parts"><figure><div class="crop"><img loading="lazy" src="../img/todo-en.webp" width="424" height="330" alt="To-do panel: a question with choices and an approval request with approve and reject buttons"></div><figcaption><h3>Approvals and questions</h3><p>Yes or no, this way or that. When a session asks, you choose here.</p></figcaption></figure><figure><div class="crop"><img loading="lazy" src="../img/tasks-en.webp" width="424" height="330" alt="Work panel: numbered tasks with owner and state"></div><figcaption><h3>Work board</h3><p>Numbered tasks that sessions hand each other. Sessions mark them started, blocked or done themselves.</p></figcaption></figure><figure><div class="crop"><img loading="lazy" src="../img/files-en.webp" width="424" height="330" alt="Files panel: folders and documents"></div><figcaption><h3>Files</h3><p>Drag to upload, preview, share with links that expire. Deleted and overwritten files can be restored for 30 days.</p></figcaption></figure></div>
+  <dl class="does"><div><dt>Session map</dt><dd>Which session on which machine is working, idle or disconnected. Open a card to see what it is doing.</dd></div><div><dt>Instructions and chat</dt><dd>Send text and attachments to a session. If it is busy, the hub queues them and delivers when it is done.</dd></div><div><dt>Roles</dt><dd>Start sessions as PM, dev, ops, design, video or docs. Roles are markdown files you can edit.</dd></div><div><dt>More machines</dt><dd>Run one line, check the code in the hub, and it is connected. Each machine gets its own token.</dd></div></dl>
+</section>
+<section id="install">
+  <h2>Install</h2><p>The easiest way is one line on the machine that will run the hub. It starts the hub and adds hooks to ~/.claude/settings.json, keeping a copy of the old file next to it.</p>
+  <div class="steps"><div><div><h3>1. Install the hub</h3><p>It prints the address and the web password. Run the same line again to update.</p></div><div class="cmd"><pre><code>curl -fsSL https://raw.githubusercontent.com/gosky2/ai-hub/main/install.sh | sh</code></pre><button type="button" data-copy="Copied">Copy</button></div></div><div><div><h3>2. First session</h3><p>Sign in to Claude Code, then start a PM session. Claude Code asks once whether you trust the new folder. Answer, type /exit, and it continues.</p></div><div class="cmd"><pre><code>claude auth login
+aihub session add pm --role pm --trust</code></pre><button type="button" data-copy="Copied">Copy</button></div></div><div><div><h3>3. Check</h3><p>Open http://localhost:4200 and enter the password. If something is off, the doctor tells you how to fix it.</p></div><div class="cmd"><pre><code>aihub doctor</code></pre><button type="button" data-copy="Copied">Copy</button></div></div><div><div><h3>With Docker instead</h3><p>Runs the hub without Node.js. The last line shows the web password.</p></div><div class="cmd"><pre><code>git clone https://github.com/gosky2/ai-hub.git &amp;&amp; cd ai-hub
+cp .env.example .env
+for k in VIEW_PASSWORD EVENT_TOKEN COOKIE_SECRET; do
+  sed -i.bak &quot;s|^$k=.*|$k=$(openssl rand -hex 24)|&quot; .env
+done; rm .env.bak
+docker compose up -d --build
+grep VIEW_PASSWORD .env</code></pre><button type="button" data-copy="Copied">Copy</button></div></div><div><div><h3>Connect a machine</h3><p>If you used Docker, or your sessions are on another machine, run this where the sessions are. Then check the code in your to-do list (내 할 일) and accept. For another machine, set the hub address first (see the install guide).</p></div><div class="cmd"><pre><code>curl -fsSL http://localhost:4200/join.sh | sh -s -- &quot;my-pc&quot;</code></pre><button type="button" data-copy="Copied">Copy</button></div></div></div>
+</section>
+<section>
+  <h2>What goes where</h2>
+  <div class="safe"><div><h3>Stays with you</h3><ul><li>The hub runs on your own machine or server and listens only on that machine by default.</li><li>The hub sends no data out. The page loads its fonts from Google Fonts.</li><li>Your Claude sign-in and full transcripts never reach the hub. It keeps the first 4,000 characters of instructions and answers for 30 days, and you can lower that.</li></ul></div><div><h3>Take care</h3><ul><li>Anyone with the hub password can give your sessions work. Treat it like an SSH key.</li><li>Put it behind an HTTPS proxy before using it from outside.</li><li>It is built for one person with one password. There are no user accounts or permissions yet.</li></ul></div></div>
+</section>
+<section id="docs">
+  <h2>Docs</h2><p>On GitHub, in Korean with an English summary at the top of each page.</p>
+  <ul class="docs"><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/install.md">Install</a> Docker, other machines, HTTPS</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/usage.md">Usage</a> every screen and command</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/concepts.md">Concepts</a> sessions, roles, tools</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/tasks.md">Work board</a> numbered tasks and session cards</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/claude-integration.md">Claude Code integration</a> what the hooks do</li><li><a href="https://github.com/gosky2/ai-hub/blob/main/docs/security.md">Security</a> what is stored, and who can do what</li></ul>
+</section>
+<section id="faq">
+  <h2>Questions</h2>
+  <div class="faq"><details><summary>Does it cost anything?</summary><p>The hub is free (MIT license). Claude itself is not included: sessions use your own Claude plan or API, and running more sessions uses more of it.</p></details><details><summary>Is this an official Claude product?</summary><p>No. It is a community tool, not affiliated with Anthropic. It uses only the public hooks and commands of Claude Code.</p></details><details><summary>Does it work with other AI coding tools?</summary><p>Only Claude Code for now.</p></details><details><summary>Will sessions I already have open show up?</summary><p>Once you restart them after the hooks are installed.</p></details><details><summary>Is there an English interface?</summary><p>Not yet. The web page is Korean; the command line is English. Translations are welcome.</p></details><details><summary>Is there an app?</summary><p>No. Use the browser, and add it to the home screen on a phone.</p></details><details><summary>How do I remove it?</summary><p><code>aihub hook uninstall</code> removes the hooks and the token. Then run <code>aihub stop</code> and delete <code>~/ai-hub</code>.</p></details></div>
+</section>
+</main>
+<footer><p><a href="https://github.com/gosky2/ai-hub">GitHub</a> · <a href="https://github.com/gosky2/ai-hub/blob/main/LICENSE">MIT license</a> · <a href="https://github.com/gosky2/ai-hub/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/gosky2/ai-hub/issues">Report a problem</a></p><p>A community tool, not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.</p></footer>
+<script src="../copy.js"></script>
+</body>
+</html>

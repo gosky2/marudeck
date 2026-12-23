@@ -5,6 +5,7 @@ services:
     env_file: .env
     environment:
       HOST: 0.0.0.0
+      PORT: 4200
       DB_PATH: /data/hub.db
     volumes:
       - ./data:/data

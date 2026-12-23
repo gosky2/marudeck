@@ -36,11 +36,13 @@ test('init → start → hooks → sessions → tools → stop', async (t) => {
   r = aihub('start'); assert.equal(r.code, 0, r.out); assert.match(r.out, /hub started/);
   assert.match(aihub('start').out, /already running/);
 
+  fs.mkdirSync(claudeDir, { recursive: true }); fs.writeFileSync(path.join(claudeDir, 'settings.json'), '{"model":"mine"}');
   r = aihub('hook', 'install'); assert.equal(r.code, 0, r.out);
   const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf8'));
   assert.equal(Object.keys(settings.hooks).length, 5);
   assert.match(fs.readFileSync(path.join(claudeDir, 'ai-hub.env'), 'utf8'), new RegExp(`AI_HUB_URL=http://localhost:${port}`));
   assert.match(aihub('hook', 'install').out, /already present/);
+  assert.equal(fs.readFileSync(path.join(claudeDir, 'settings.json.bak-ai-hub'), 'utf8'), '{"model":"mine"}'); // a second install keeps the original backup
 
   // the installed hook script talks to the hub: a SessionStart from a folder named "pm" becomes "[testbox] PM"
   fs.mkdirSync(path.join(ws, 'pm'), { recursive: true });

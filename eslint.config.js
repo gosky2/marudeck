@@ -10,7 +10,7 @@ export default [
     rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }], 'no-empty': ['error', { allowEmptyCatch: true }] },
   },
   {
-    files: ['web/**/*.js'],
+    files: ['web/**/*.js', 'site/**/*.js'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: globals.browser },
     rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none', varsIgnorePattern: '^(api|reduced)$' }], 'no-empty': ['error', { allowEmptyCatch: true }], 'no-control-regex': 'off' }, // \x00/\x01 are placeholder marks in the markdown renderer
   },

@@ -1,6 +1,31 @@
 # Changelog
 
-## [0.1.1] - unreleased
+## [0.1.2] - unreleased
+
+### Added
+- `install.sh`: one-line install and update without sudo.
+- Trash: deleted and overwritten files are kept for 30 days. "휴지통" in the files tab, `hub-file.sh trash` / `restore <n>`.
+- Questions with choices from a session to the user: `hub-todo.sh ask "…" --choices "*a|b"`. `hub-todo.sh show <n>` tells what was decided and when it was delivered.
+- `hub-ask.sh`: a session can write to a session on another machine through the hub; the receiver sees who sent it and that it is not a user instruction.
+- Session names set with `/rename` or `--name` show up in the hub, plus one line of recent tool activity.
+- `test/demo.mjs`: a throwaway hub with made-up data. `site/`: the introduction site.
+
+### Changed
+- Answers and approvals are delivered before other queued instructions, several at once; late ones are reported to the PM once.
+- Messages the hub writes itself (wake requests, notices) are no longer labelled as user instructions.
+- `aihub start` stops with a clear message when something else already answers on the port.
+
+### Fixed
+- Running the hook install again no longer overwrites the backup of your original `~/.claude/settings.json`.
+- Files moved earlier no longer capture a new file uploaded at the old path; file names with control characters or only spaces are refused.
+- Docker: a `PORT` other than 4200 in `.env` made the container unreachable.
+- Long session names, long commands and the full-message window no longer break the layout; a hub file path in a message opens the file.
+
+### Security
+- Approving, ticking and answering work only from the signed-in page. A session token can only withdraw its own request.
+- `ws` 8.18.0 → 8.23.4 (three advisories: memory disclosure, two memory exhaustion).
+
+## [0.1.1] - 2026-11-24
 
 ### Added
 - Work board (T-numbered tasks: owner, state todo/doing/block/done, done-when, result, paths): `~/.claude/hub-task.sh new|start|done|block|ask|ls|digest`, `aihub task …`, API `/api/tasks` with `since`, a "작업" tab with a changed-since-last-view badge. The to-do tab is now "내 할 일" (user to-dos) to keep the two apart.

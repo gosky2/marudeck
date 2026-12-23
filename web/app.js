@@ -46,7 +46,7 @@ async function load() {
   const d = await r.json();
   sessions.clear(); d.sessions.forEach((s) => sessions.set(s.key, s));
   events = d.events; hidden = d.hidden || {};
-  renderAll(); loadTodos(); loadTasks(); loadCards(); loadTools();
+  renderAll(); loadTodos(); loadTasks(); loadCards(); loadTopDirs(); loadTools();
   const last = [...events].reverse().find(isShown);
   if (last) setTick(last);
 }
@@ -56,6 +56,7 @@ function connect() {
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.kind === 'todos') return loadTodos();
+    if (d.event?.type === 'file') loadTopDirs(); // 새 맨 위 폴더가 생겼을 수 있음
     if (d.kind === 'tasks') return loadTasks();
     if (d.kind === 'cards') return loadCards();
     if (d.kind === 'tools') return loadTools();
@@ -471,7 +472,7 @@ function openCard(k) {
   const s = sessions.get(k), pop = $('nodePop'); if (!s || !pop) return;
   const L = live.get(k), c0 = center(k, lastT); if (!L && !c0) return;
   const c = L || { x: c0.x, y: c0.y, h: c0.c.h }, w = Math.min(280, mapBox.width - 16); // 그려진 자리(지도 배율·이동 반영)
-  pop.innerHTML = `<div class="np-head"><span class="dot ${s.state}"></span><b>${esc(label(s))}</b><button type="button" class="np-x" aria-label="닫기">×</button></div>
+  pop.innerHTML = `<div class="np-head"><span class="dot ${s.state}"></span><b title="${esc(label(s))}">${esc(label(s))}</b><button type="button" class="np-x" aria-label="닫기">×</button></div>
     ${s.desc ? `<p class="np-desc">${esc(s.desc)}</p>` : ''}
     ${s.state === 'asleep' ? `<p class="np-sleep">허브 지시를 지금은 못 받아요(대기 끊김). 보내면 쌓아 두고 PM에게 깨우기를 부탁해요. <button type="button" data-np="wake" class="link-btn">지금 깨우기</button></p>` : ''}
     <dl class="np-info"><dt>상태</dt><dd>${esc(STATE_WORD[s.state])} · ${esc(s.machine)} · ${ago(s.last)}</dd>${s.doing ? `<dt>하는 일</dt><dd>${esc(first(s.doing))}</dd>` : ''}${modelBlock(s)}</dl>
@@ -559,7 +560,7 @@ function renderSessions() {
   $('sessionList').innerHTML = list.length ? list.map((s) => `<li data-k="${esc(s.key)}" class="${old(s) ? 'old' : ''}${isPM(s) ? ' pm' : ''}" title="눌러서 이 세션에 지시">
       <span class="dot ${s.state}" title="${STATE_WORD[s.state]}"></span><b>${esc(label(s))}</b><span class="when">${esc(s.machine)}, ${ago(s.last)}<button type="button" class="hide-x" data-rename aria-label="${esc(label(s))} 이름 바꾸기" title="이름 바꾸기">✎</button><button type="button" class="hide-x" data-hide aria-label="${esc(label(s))} 숨기기" title="숨기기(새 활동이 오면 다시 보임)">×</button></span>
       ${s.desc ? `<span class="desc" title="${esc(s.desc)}">${esc(s.desc)}</span>` : ''}<span class="doing">${esc(STATE_WORD[s.state])}${s.doing ? ' — ' + esc(first(s.doing)) : ''}</span></li>`).join('')
-    : '<li class="empty">아직 들어온 세션이 없습니다. docs/hooks.md대로 hook을 넣으면 여기에 뜹니다.</li>';
+    : '<li class="empty">아직 들어온 세션이 없습니다. aihub hook install로 훅을 넣으면 여기에 뜹니다.</li>';
 }
 // ---- 대화(카톡처럼) ----
 // 내 지시(터미널에서 친 것·허브에서 보낸 것)는 오른쪽, 세션 답과 세션끼리 주고받은 말은 왼쪽
@@ -576,8 +577,23 @@ function inline(s) {
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => (isHubPath(codes[i]) ? `<a href="#" class="fpath" data-file="${codes[i]}" title="파일 서버에서 열기"><code>${codes[i]}</code></a>` : `<code>${codes[i]}</code>`));
 }
+// 메시지의 `프로젝트/…/x.md` 같은 코드 글자가 파일 서버 경로면 누르면 그 파일(폴더면 파일 탭의 그 폴더)로 감.
+// 파일 서버 맨 위 폴더 이름으로 판단(저장소 경로 web/app.js·/root/… 같은 건 안 걸리게)
+let topDirs = new Set(['첨부']);
+const isHubPath = (t) => !/[\s<>"'`]|:\/\//.test(t) && t.includes('/') && !/^[/~.]/.test(t) && topDirs.has(t.split('/')[0]);
+async function loadTopDirs() {
+  const r = await fetch(`${BASE}api/files?prefix=`, { credentials: 'same-origin' }).catch(() => null); if (!r?.ok) return;
+  const n = new Set(['첨부', ...(await r.json()).files.map((f) => f.path.split('/')[0]).filter((x, i, a) => a.length && x)]);
+  if ([...n].some((x) => !topDirs.has(x))) { topDirs = n; chatCount = -1; renderChat(); } else topDirs = n;
+}
+function openPath(p) {
+  if ($('msgView').open) $('msgView').close();
+  if (p.endsWith('/')) { setTab('files'); return cd(p); }
+  openViewer(p);
+}
+document.addEventListener('click', (ev) => { const a = ev.target.closest('a.fpath'); if (!a) return; ev.preventDefault(); ev.stopPropagation(); openPath(a.dataset.file); }, true);
 function md(text) {
   const blocks = [], out = [];
   const s = esc(text).replace(/```[^\n]*\n?([\s\S]*?)(?:```|$)/g, (_, c) => `\u0001${blocks.push(c.replace(/\n$/, '')) - 1}\u0001`);
@@ -783,18 +799,20 @@ function renderAskTo() {
     : '<option value="">접속한 세션이 없습니다</option>';
   // 기본은 PM에게. 다른 세션이면 보내기 단추·테두리·안내 줄로 분명히
   const t = sessions.get(askTo), pm = all.find(isPM), toPM = isPM(t);
-  $('askSend').textContent = !t ? '보내기' : toPM ? 'PM에게 보내기' : `${label(t)}에게 보내기`;
+  // 단추는 고정 문구(긴 세션 이름이 단추를 밀어내지 않게), 받는 이는 안내 줄·title로
+  $('askSend').textContent = toPM ? 'PM에게 보내기' : '보내기'; $('askSend').title = t ? `${label(t)}에게 보내기` : '';
+  const shortName = (n) => (n.length > 18 ? n.slice(0, 17) + '…' : n);
   $('askSend').disabled = !askTo;
   $('ask').classList.toggle('direct', !!t && !toPM);
   $('askBanner').hidden = !t || toPM;
-  if (t && !toPM) $('askBanner').innerHTML = `PM을 거치지 않고 <b>${esc(label(t))}</b>에게 바로 보냅니다${pm ? ' <button type="button" class="link-btn" data-back-pm>PM에게로</button>' : ' (PM 세션이 아직 없음)'}`;
+  if (t && !toPM) $('askBanner').innerHTML = `PM을 거치지 않고 <b title="${esc(label(t))}">${esc(label(t))}</b>에게 바로 보냅니다${pm ? ' <button type="button" class="link-btn" data-back-pm>PM에게로</button>' : ' (PM 세션이 아직 없음)'}`;
   const keysHint = innerWidth >= 560 ? ' (Enter 보내기, Shift+Enter 줄바꿈)' : ''; // 폰엔 키 안내를 뺌
-  $('askText').placeholder = toPM ? 'PM에게 할 일을 말하세요' + keysHint : t ? `${label(t)}에게 바로 지시${innerWidth >= 560 ? ' (Enter 보내기)' : ''}` : '지시할 세션이 없습니다';
+  $('askText').placeholder = toPM ? 'PM에게 할 일을 말하세요' + keysHint : t ? `${shortName(label(t))}에게 바로 지시${innerWidth >= 560 ? ' (Enter 보내기)' : ''}` : '지시할 세션이 없습니다';
   if (!pm) $('askOther').hidden = false; // PM이 없으면 고르는 칸을 열어 둠
   $('askPick').hidden = !pm;
   // 머리: PM 상태 + 접는 세션 목록
   const h = t || pm; // 머리 = 지금 대화하는 에이전트
-  $('pmName').textContent = h ? label(h) : 'PM';
+  $('pmName').textContent = h ? label(h) : 'PM'; $('pmName').title = h ? label(h) : '';
   $('pmState').textContent = h ? STATE_WORD[h.state] : '아직 안 떠 있음';
   $('pmDot').className = `dot ${h ? h.state : 'offline'}`;
   $('chatBackPM').hidden = !t || toPM || !pm;
@@ -1123,9 +1141,9 @@ $('fileMenu').onclick = async (ev) => {
   }
   if (a === 'del') {
     const files = ps.flatMap((x) => (x.endsWith('/') ? fileRows.filter((f) => f.path.startsWith(x)).map((f) => f.path) : [x]));
-    if (!confirm(`${ps.length === 1 ? baseName(p) + (p.endsWith('/') ? ' 폴더' : '') : ps.length + '개'}를 지울까요?${files.length > ps.length ? ` 안에 든 파일 ${files.length}개가 모두 지워집니다.` : ''} 되돌릴 수 없습니다.`)) return;
+    if (!confirm(`${ps.length === 1 ? baseName(p) + (p.endsWith('/') ? ' 폴더' : '') : ps.length + '개'}를 지울까요?${files.length > ps.length ? ` 안에 든 파일 ${files.length}개도 함께요.` : ''} 휴지통으로 옮겨요(30일 안에 되돌릴 수 있음).`)) return;
     let bad = 0;
-    for (const f of files) { const r = await fetch(fileUrl(f), { method: 'DELETE', credentials: 'same-origin' }).catch(() => null); if (!r?.ok) bad++; }
+    for (const f of ps) { const r = await fetch(`${fileUrl(f)}?exact=1`, { method: 'DELETE', credentials: 'same-origin' }).catch(() => null); if (!r?.ok) bad++; }
     sel.clear(); loadFiles(); if (bad) alert(`${bad}개는 지우지 못했습니다`);
   }
 };
@@ -1264,7 +1282,7 @@ for (const id of ['viewer', 'msgView']) {
 }
 $('viewer').addEventListener('click', (ev) => { if (ev.target === $('viewer')) $('viewer').close(); }); // 바깥 누르면 닫기
 $('vwDel').onclick = async () => {
-  const p = vwPath; if (!p || !confirm(`${p} 파일을 지울까요? 되돌릴 수 없습니다.`)) return;
+  const p = vwPath; if (!p || !confirm(`${p} 파일을 지울까요? 휴지통으로 옮겨요(30일 안에 되돌릴 수 있음).`)) return;
   const r = await fetch(fileUrl(p), { method: 'DELETE', credentials: 'same-origin' }).catch(() => null);
   if (!r?.ok) return alert(r ? (await r.json().catch(() => ({}))).error || '지우지 못했습니다' : '서버에 연결되지 않습니다');
   closeViewer(); loadFiles();
@@ -1283,6 +1301,18 @@ function upload(file) {
   xhr.onerror = () => { li.children[1].textContent = '끊김 · 눌러서 닫기'; li.children[1].className = 'bad'; li.onclick = () => li.remove(); };
   xhr.send(file);
 }
+// 휴지통: 목록과 되돌리기(같은 이름이 있으면 서버가 번호를 붙임)
+async function loadTrash() {
+  const r = await api('trash').catch(() => null), items = r?.ok ? (await r.json()).items : null;
+  $('trashList').innerHTML = !items ? '<li>목록을 불러오지 못했습니다</li>' : items.length ? items.map((x) => `<li><div><b>${esc(x.path)}</b><small>${x.over ? '덮어쓴 옛 파일 · ' : ''}${x.n > 1 ? `${x.n}개 · ` : ''}${esc(x.by || '')} · ${x.left}일 남음</small></div><button type="button" class="ghost-btn" data-restore="${x.id}">되돌리기</button></li>`).join('') : '<li>비어 있습니다</li>';
+}
+$('trashBtn').onclick = () => { loadTrash(); $('trashDlg').showModal(); };
+$('trashClose').onclick = () => $('trashDlg').close();
+$('trashList').onclick = async (ev) => {
+  const b = ev.target.closest('[data-restore]'); if (!b) return; b.disabled = true;
+  const r = await api('trash', { method: 'POST', body: JSON.stringify({ restore: [+b.dataset.restore] }) }).catch(() => null);
+  if (!r?.ok) alert('되돌리지 못했습니다'); loadTrash(); loadFiles();
+};
 $('filePick').onchange = () => { [...$('filePick').files].forEach(upload); $('filePick').value = ''; };
 const fz = $('files');
 fz.ondragover = (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!fz.classList.contains('drag')) { fz.querySelector('.drop-hint').textContent = `여기에 놓으면 '${cwd.replace(/\/$/, '') || '맨 위'}' 폴더로 올라갑니다`; fz.classList.add('drag'); } } };
@@ -1303,16 +1333,17 @@ function renderTodos() {
   const who = (t) => (String(t.session).startsWith("pair:") ? "새 기기 붙이기" : t.from ? nameOf(t.from) : t.name || `${t.machine} 세션 ${String(t.session).slice(0, 4)}`);
   // 종류: 승인(🔐 진행/거절 — 둘 다 세션에 알림) / 사용자가 할 일(했어요/필요 없음)
   const item = (t) => {
-    const ap = t.kind === 'approve', note = t.note || '', rejected = ap && note.startsWith('거절'), memo = note.replace(/^(진행|거절):?\s*/, '');
-    const doneLine = ap ? `${rejected ? '✕ 거절함' : '✓ 진행함'} · ${ago(t.done_ts)}${memo ? ' — ' + esc(memo) : ''}`
+    const ap = t.kind === 'approve', note = t.note || '', back = note.startsWith('세션이 거둬들임'), rejected = ap && note.startsWith('거절'), memo = note.replace(/^(진행|거절):?\s*/, '');
+    const doneLine = back || t.kind === 'ask' ? `${esc(note)} · ${ago(t.done_ts)}` : ap ? `${rejected ? '✕ 거절함' : '✓ 진행함'} · ${ago(t.done_ts)}${memo ? ' — ' + esc(memo) : ''}`
       : `✓ ${ago(t.done_ts)} 체크${note ? ' — ' + esc(note) : ''} <button type="button" data-undo>되돌리기</button>`;
-    const act = ap ? `<input type="text" placeholder="메모(선택): 예) 하나만 먼저" aria-label="세션에게 남길 메모"><button type="button" data-done class="go">진행</button><button type="button" data-drop class="td-drop no">거절</button>`
+    const act = t.kind === 'ask' ? `${(t.choices || []).map((c) => `<button type="button" data-ans="${esc(c.t)}"${c.rec ? ' class="go"' : ''}>${esc(c.t)}${c.rec ? ' (추천)' : ''}</button>`).join('')}<input type="text" placeholder="직접 쓰기(비밀번호·키는 적지 마세요)" aria-label="답"><button type="button" data-done>답 보내기</button><button type="button" data-drop class="td-drop">답 안 함</button>`
+      : ap ? `<input type="text" placeholder="메모(선택): 예) 하나만 먼저" aria-label="세션에게 남길 메모"><button type="button" data-done class="go">진행</button><button type="button" data-drop class="td-drop no">거절</button>`
       : `<input type="text" placeholder="메모(선택): 예) 넣었음, 비번은 따로 줌" aria-label="세션에게 남길 메모"><button type="button" data-done>했어요</button><button type="button" data-drop class="td-drop" title="세션에 알리지 않고 뺌">필요 없음</button>`;
     return `<li class="td${ap ? ' approve' : ''}${t.done_ts ? ' done' : ''}${rejected ? ' rejected' : ''}" data-id="${t.id}">
-      <div class="td-head"><span class="td-from">${ap ? '<span class="td-kind" title="승인 요청">🔐 승인</span> ' : ''}${esc(who(t))}</span><time>${ago(t.ts)}</time></div>
+      <div class="td-head"><span class="td-from">${ap ? '<span class="td-kind" title="승인 요청">🔐 승인</span> ' : t.kind === 'ask' ? '<span class="td-kind">질문</span> ' : ''}${esc(who(t))}</span><time>${ago(t.ts)}</time></div>
       <div class="td-text">${md(t.text)}</div>
       ${t.detail ? `<details><summary>자세히</summary><div class="td-detail">${md(t.detail)}</div></details>` : ''}
-      ${t.done_ts ? `<div class="td-done">${doneLine}</div>` : `<div class="td-act">${act}</div>`}</li>`;
+      ${t.done_ts ? `<div class="td-done">${doneLine}</div>` : `<div class="td-act${t.kind === 'ask' ? ' ask' : ''}">${act}</div>`}</li>`;
   };
   $('todoList').innerHTML = (open.length ? open.map(item).join('') : '<li class="empty">지금 할 일이 없습니다. 세션이 승인이나 직접 할 일을 맡기면 여기에 뜹니다.</li>')
     + (done.length ? `<li class="td-sep">끝난 것</li>${done.map(item).join('')}` : '');
@@ -1320,7 +1351,11 @@ function renderTodos() {
 $('todoList').onclick = async (ev) => {
   const li = ev.target.closest('li.td'); if (!li) return;
   const id = li.dataset.id;
-  if (ev.target.closest('[data-done]')) {
+  const ask = todoRows.find((t) => t.id === +id)?.kind === 'ask', ans = ev.target.closest('[data-ans]');
+  if (ans || (ask && ev.target.closest('[data-done]'))) {
+    const text = ans ? ans.dataset.ans : li.querySelector('input').value.trim(); if (!text) return li.querySelector('input').focus();
+    const r = await api(`todos/${id}/answer`, { method: 'POST', body: JSON.stringify({ text }) }).catch(() => null); if (!r?.ok) return alert('답을 보내지 못했습니다'); loadTodos();
+  } else if (ev.target.closest('[data-done]')) {
     const btn = ev.target.closest('[data-done]'); btn.disabled = true;
     const note = li.querySelector('input')?.value.trim() || '';
     const r = await api(`todos/${id}/done`, { method: 'POST', body: JSON.stringify({ note }) }).catch(() => null);

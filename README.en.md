@@ -1,43 +1,45 @@
 # AI Hub
 
-**A small self-hosted hub to watch, instruct and share files with many Claude Code sessions from one page.**
+**A free tool you install on your own computer or server to watch, instruct and share files with many Claude Code sessions from one page.**
 [한국어](README.md)
 
 > License: [MIT](LICENSE)
 
 ![map and chat](docs/images/map.png)
-<!-- more screenshots: docs/images/chat.png (chat), docs/images/files.png (files) -->
+Made-up example data. Try it yourself: `npm ci && node test/demo.mjs en`
 
 When you run several Claude Code sessions with different jobs (PM, dev, ops, design…) on several machines, it gets hard to tell who is doing what, who handed work to whom, and where something is stuck. AI Hub collects the signals each session's Claude Code **hooks** send, shows them on one page, and lets you **send instructions** to a session from the browser, receive **to-dos** a session needs from you, and pass **files** around.
 
 - **Map**: session cards and the work moving between them (instructions, hand-offs, reports)
 - **Chat**: your conversation with the selected session (PM by default), attachments, `@tool` mentions
 - **Progress**: one line per job (sent / in progress / done) and estimated token usage per session
-- **To-do**: things a session needs you to do (approve, log in, pay…). Tick it and the session continues
+- **To-do**: things a session needs from you (approvals, questions, logins…). Answer and the session continues. Approving only works from the signed-in page
 - **Work board**: T-numbered tasks sessions hand each other, updated by one-line `@task` / `@done` messages; the PM reads only what changed
 - **Session cards**: now / decided / todo / key files per session; "refresh" hands a long conversation over to a fresh session with the same name and folder
-- **Files**: folders, previews, drag-and-drop upload, move, expiring share links
+- **Files**: folders, previews, drag-and-drop upload, move, expiring share links, 30-day trash
 - **Tools**: write down how-tos and commands once, attach them to instructions
 - **`aihub` CLI**: set up the hub, install hooks, and start / wake / stop background sessions that carry a role (CLAUDE.md)
 
 ## Quick start
 
-You need **Node.js 22.13+**, **Claude Code** logged in (`claude auth login`), `curl` and `sh` (Git Bash on Windows).
+You need **Node.js 22.13+**, **git**, **curl** and **Claude Code** (on Windows, run this in Git Bash).
 
 ```sh
-git clone <this-repo> ai-hub && cd ai-hub
-npm ci && npm link          # installs the `aihub` command
-aihub init                  # writes .env (random password and tokens) and aihub.config.json; prints the web password once
-aihub start                 # hub on http://localhost:4200
-aihub hook install          # adds the hub hooks to Claude Code on this machine (backs up ~/.claude/settings.json, then merges)
+curl -fsSL https://raw.githubusercontent.com/gosky2/ai-hub/main/install.sh | sh
+```
+
+This downloads to `~/ai-hub`, puts `aihub` in `~/.local/bin` (no sudo), starts the hub, and merges the hooks into `~/.claude/settings.json` (keeping a backup). It prints the web password once. Run the same line again to update. For the manual steps see [install](docs/install.md).
+
+```sh
+claude auth login           # if you have not signed in yet
 aihub session add pm --role pm --trust   # PM session in the background (~/aihub-sessions/pm); Claude asks once to trust a new folder
 aihub session add api --role dev --dir ~/code/my-api
 aihub doctor                # checks everything
 ```
 
-Open http://localhost:4200, log in with the password from `aihub init`, and tell the PM what you need in the chat. The PM hands work to the other sessions.
+Open http://localhost:4200, log in with the password the installer printed, and tell the PM what you need in the chat. The PM hands work to the other sessions.
 
-With Docker: `aihub init && aihub start --docker` (or `docker compose up -d --build`).
+With Docker (no Node.js on the machine needed): see [install](docs/install.md#docker).
 
 Other machines: make the hub reachable (`PUBLIC_URL` and `HOST` in `.env`, ideally behind HTTPS), run the one-liner from `aihub join-command` on that machine, and approve its code in the hub's to-do tab.
 

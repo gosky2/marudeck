@@ -79,28 +79,34 @@ if [ "$1" = wait ]; then
   end=$(( $(date +%s) + ${AI_HUB_WAIT_SECS:-86000} ))
   while [ "$(date +%s)" -lt "$end" ]; do
     checks
-    R=$(curl -sf -m 60 -K "$AUTH" -H "X-Hub-Machine: $MH" "$URL/api/inbox?session=$S") || { sleep 15; continue; }
+    R=$(curl -sf -m 60 -K "$AUTH" -H "X-Hub-Machine: $MH" "$URL/api/inbox?session=$S&v=2") || { sleep 15; continue; }
     if [ -n "$R" ]; then
       rm -f "$L"
       R=$(printf '%s\n' "$R" | fetch_attachments)
-      printf '[AI 허브에서 사용자가 보낸 지시]\n%s\n' "$R" >&2
+      # 다른 세션이 허브로 보낸 것([허브 전달: …])은 사용자 지시로 표시하지 않음 — 보낸 세션 이름 줄을 그대로
+      case "$R" in
+        '[허브 전달: '*) printf '%s\n' "$R" >&2 ;;
+        *) printf '[AI 허브에서 사용자가 보낸 지시]\n%s\n' "$R" >&2 ;;
+      esac
       exit 2
     fi
   done
   rm -f "$L"; exit 0
 fi
 
-# Stop: 마지막 답(최근 사용자 지시 뒤 assistant 글)을 last_assistant_message로, 마지막 assistant 줄의 모델 id를 model로 붙임(허브 카드에 모델 표시). python 없으면 그냥 보냄
-if printf '%s' "$IN" | grep -q '"hook_event_name" *: *"Stop"' && ! printf '%s' "$IN" | grep -q '"model" *: *"'; then
+# Stop: 마지막 답(최근 사용자 지시 뒤 assistant 글)을 last_assistant_message로, 마지막 assistant 줄의 모델 id를 model로, 세션 이름·토큰을 붙임(허브 카드에 모델 표시). python 없으면 그냥 보냄
+# (0.1.84) 요즘 Claude Code는 Stop에 model을 넣어 줌 → 예전 'model 있으면 건너뜀' 때문에 이름(--name)·토큰이 안 갔음. 빠진 것만 채우니 늘 돌림
+if printf '%s' "$IN" | grep -q '"hook_event_name" *: *"Stop"'; then
   PY=; for p in python3 python; do "$p" -c '' 2>/dev/null && PY=$p && break; done # 윈도우 python3은 스토어 바로가기일 수 있음
   if [ -n "$PY" ]; then
     OUT=$(printf '%s' "$IN" | "$PY" -c "
 import json,sys
-d=json.loads(sys.stdin.buffer.read().decode('utf-8','replace')); buf=[]; md=None; us={}; last=None # 윈도우 파이썬은 stdin을 cp949로 읽어 한글이 깨짐(0.1.38~0.1.40 PC 답) → 바이트로 읽어 UTF-8
+d=json.loads(sys.stdin.buffer.read().decode('utf-8','replace')); buf=[]; md=None; us={}; last=None; ti=None # 윈도우 파이썬은 stdin을 cp949로 읽어 한글이 깨짐(0.1.38~0.1.40 PC 답) → 바이트로 읽어 UTF-8
 try:
     for line in open(d.get('transcript_path') or '',encoding='utf-8'):
         try: e=json.loads(line)
         except Exception: continue
+        if e.get('type')=='custom-title' and e.get('customTitle'): ti=e['customTitle'] # /rename·--name 세션 이름 → 허브 이름
         c=(e.get('message') or {}).get('content')
         if e.get('type')=='user':
             if isinstance(c,str) or not any(isinstance(x,dict) and x.get('type')=='tool_result' for x in (c or [])): buf=[]; us={}
@@ -113,6 +119,7 @@ except Exception: pass
 t='\n\n'.join(x for x in buf if x.strip()).strip()
 if t and not d.get('last_assistant_message'): d['last_assistant_message']=t[-8000:]
 if md and md!='<synthetic>' and not d.get('model'): d['model']=md
+if ti: d['hub_title']=str(ti)[:80]
 # 이 턴의 토큰 합(메시지 id로 겹치지 않게)만 허브에 보냄 — 대화 전문은 안 보냄. ctx = 마지막 요청의 입력(캐시 포함) = 컨텍스트 크기
 if us:
     g=lambda u,k: int(u.get(k) or 0)
