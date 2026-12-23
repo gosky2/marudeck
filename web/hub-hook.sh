@@ -1,20 +1,21 @@
 #!/bin/sh
-# Claude Code hook → AI 허브. 허브가 꺼져 있어도 Claude는 안 막힘(늘 성공으로 끝냄).
-# 설정: ~/.claude/ai-hub.env 에 AI_HUB_TOKEN=… (필수), AI_HUB_MACHINE=PC (없으면 hostname), AI_HUB_URL=… (기본 http://localhost:4200)
-#   sh hub-hook.sh       : hook 입력(JSON)을 허브로 보냄. Stop이면 transcript에서 마지막 답을 붙여 보냄(오른쪽 대화창)
-#   sh hub-hook.sh wait  : asyncRewake hook. 허브에서 이 세션에 보낸 지시를 기다렸다가 받으면 exit 2로 세션을 깨움
+# Claude Code hook → AI Hub. If the hub is down Claude is not blocked (always ends in success).
+# Settings in ~/.claude/ai-hub.env: AI_HUB_TOKEN=... (required), AI_HUB_MACHINE=PC (default hostname), AI_HUB_URL=... (default http://localhost:4200), AI_HUB_LANG=en|ko
+#   sh hub-hook.sh       : sends the hook input (JSON) to the hub. On Stop it adds the last answer from the transcript (chat on the page)
+#   sh hub-hook.sh wait  : asyncRewake hook. Waits for an instruction from the hub for this session and exits with 2 to wake the session
 [ -f "$HOME/.claude/ai-hub.env" ] && . "$HOME/.claude/ai-hub.env"
 [ -n "$AI_HUB_TOKEN" ] || exit 0
-# 토큰을 curl 인자로 주면 이 컴퓨터의 다른 계정이 ps로 볼 수 있음 → 나만 읽는(600) 파일로 넘김(표준 입력은 본문이 씀). ai-hub.env가 바뀌면 다시 씀
+t() { if [ "${AI_HUB_LANG:-en}" = ko ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+# A token in a curl argument is visible to other accounts through ps, so it goes through a file only you can read (600; stdin carries the body). Rewritten when ai-hub.env changes
 AUTH="$HOME/.claude/.hub-auth"; AL="header = \"Authorization: Bearer $AI_HUB_TOKEN\""
 [ "$(cat "$AUTH" 2>/dev/null)" = "$AL" ] || (umask 077; printf '%s\n' "$AL" > "$AUTH.$$" && mv -f "$AUTH.$$" "$AUTH")
 URL="${AI_HUB_URL:-http://localhost:4200}"
 M="${AI_HUB_MACHINE:-$(hostname)}"
-MH=$(printf '%s' "$M" | od -An -tx1 -v | tr -d ' \n' | sed 's/\(..\)/%\1/g') # 기기 이름 헤더는 %XX로(윈도우 curl이 인자 속 한글을 cp949로 바꿔서)
-# sh hub-hook.sh desc "설명" [세션 id] : 이 세션이 무엇을 하려고 열렸는지 허브에 한 줄 등록. stdin을 안 읽음
-# 세션 id는 인자 > CLAUDE_CODE_SESSION_ID(Claude Code가 Bash에 줌). 둘 다 없을 때만 서버가 이 컴퓨터에서 가장 최근에 일한 세션에 붙임(엉뚱한 카드에 붙던 것)
+MH=$(printf '%s' "$M" | od -An -tx1 -v | tr -d ' \n' | sed 's/\(..\)/%\1/g') # machine name header as %XX (curl on Windows re-encodes non-ASCII arguments)
+# sh hub-hook.sh desc "text" [session id] : one line in the hub about what this session is for. Does not read stdin
+# Session id: argument, then CLAUDE_CODE_SESSION_ID (Claude Code gives it to Bash). Without both, the server picks the session on this machine that worked last
 if [ "$1" = desc ]; then
-  [ -n "$2" ] || { echo '설명을 적으세요: sh ~/.claude/hub-hook.sh desc "…"' >&2; exit 1; }
+  [ -n "$2" ] || { t '설명을 적으세요: sh ~/.claude/hub-hook.sh desc "…"' 'Write a description: sh ~/.claude/hub-hook.sh desc "..."' >&2; exit 1; }
   D=$(printf '%s' "$2" | tr '\n' ' ' | sed 's/\\/\\\\/g; s/"/\\"/g')
   SID=$(printf '%s' "${3:-${CLAUDE_CODE_SESSION_ID:-}}" | tr -cd 'A-Za-z0-9-')
   SJ=; [ -n "$SID" ] && SJ=",\"session\":\"$SID\""
@@ -23,26 +24,27 @@ if [ "$1" = desc ]; then
 fi
 IN=$(cat)
 
-# 첨부("[첨부] 첨부/날짜/xxxx-이름 (크기)")는 ~/.claude/hub-inbox/에 받아 두고 로컬 경로를 붙임 → Claude가 Read로 바로 봄.
-# 함수로 따로 둠: $( … ) 안에 case … ;; 를 쓰면 맥 기본 bash 3.2(sh)가 괄호 짝을 잘못 읽어 문법 오류 → 훅 전체가 exit 2로 입력을 막았음(0.1.21)
+# Attachments ("[Attachment] Attachments/date/xxxx-name (size)", or the same line in Korean) are saved to ~/.claude/hub-inbox/ and the local path is added, so Claude can Read them.
+# A function on purpose: case ... ;; inside $( ... ) is a syntax error in the bash 3.2 that macOS ships as sh, and then the whole hook blocks input with exit 2
 fetch_attachments() {
   while IFS= read -r line; do
     printf '%s\n' "$line"
     case "$line" in
-      "[첨부] 첨부/"*) ;;
+      "[Attachment] Attachments/"*) p=${line#\[Attachment\] } ;;
+      "[첨부] 첨부/"*) p=${line#\[첨부\] } ;;
       *) continue ;;
     esac
-    p=${line#\[첨부\] }; p=${p% (*}
+    p=${p% (*}
     case "$p" in
-      *..*|*\\*) continue ;; # 경로 밖으로 나가는 것 막기
+      *..*|*\\*) continue ;; # never leave the inbox folder
     esac
     dest="$HOME/.claude/hub-inbox/$p"; mkdir -p "$(dirname "$dest")"
     q=$(printf '%s' "$p" | od -An -tx1 -v | tr -d ' \n' | sed 's/\(..\)/%\1/g; s/%2f/\//g')
     if curl -sf -m 300 -K "$AUTH" -o "$dest" "$URL/api/files/$q"; then
-      if command -v cygpath >/dev/null 2>&1; then dest=$(cygpath -w "$dest"); fi # 윈도우: Read가 읽는 C:\… 경로로
-      printf '  → 받아 둠: %s (Read로 열어 보세요)\n' "$dest"
+      if command -v cygpath >/dev/null 2>&1; then dest=$(cygpath -w "$dest"); fi # Windows: a C:\... path that Read understands
+      t "  → 받아 둠: $dest (Read로 열어 보세요)" "  → saved: $dest (open it with Read)"
     else
-      printf '  → 못 받음: sh ~/.claude/hub-file.sh get "%s" 로 받으세요\n' "$p"
+      t "  → 못 받음: sh ~/.claude/hub-file.sh get \"$p\" 로 받으세요" "  → download failed: get it with sh ~/.claude/hub-file.sh get \"$p\""
     fi
   done
 }
@@ -51,14 +53,14 @@ if [ "$1" = wait ]; then
   S=$(printf '%s' "$IN" | sed -n 's/.*"session_id" *: *"\([^"]*\)".*/\1/p' | head -1)
   [ -n "$S" ] || exit 0
   L="${TMPDIR:-/tmp}/ai-hub-wait-$S"
-  # 세션마다 기다리는 것은 하나만(Stop마다 새로 불려도 겹치지 않게)
+  # one waiter per session, even though every Stop starts this again
   if [ -f "$L" ] && kill -0 "$(cat "$L" 2>/dev/null)" 2>/dev/null; then exit 0; fi
   echo $$ > "$L"
-  # 할 일 자동 정리: 이 컴퓨터가 맡긴 할 일 중 확인(check)이 맞는 것(이미 해결됨)은 허브에서 뺌. 컴퓨터마다 5분에 한 번.
-  # 확인은 명령이 아니라 정해진 두 가지만(서버가 준 글을 실행하지 않음): exists:<경로>  /  contains:<경로>|<글자>
+  # To-dos from this machine whose check is already true are removed from the hub. Once every 5 minutes per machine.
+  # A check is one of two fixed forms, never a command (text from the server is not executed): exists:<path>  /  contains:<path>|<text>
   checks() {
     C="${TMPDIR:-/tmp}/ai-hub-checks-$M"
-    # 시각 파일이 비었거나 깨졌으면 0으로(여러 세션이 동시에 쓰는 사이에 빈 파일을 읽으면 산술식이 깨져 Stop 훅 오류가 났음)
+    # an empty or broken time file counts as 0 (several sessions write it at once, and an empty value breaks the arithmetic)
     last=$(cat "$C" 2>/dev/null); case "$last" in ''|*[!0-9]*) last=0;; esac
     [ $(( $(date +%s) - last )) -lt 300 ] && return 0
     date +%s > "$C"
@@ -71,22 +73,22 @@ if [ "$1" = wait ]; then
           [ "$r" != "$f" ] && [ -n "$t" ] && [ -f "$f" ] && grep -qF -- "$t" "$f" 2>/dev/null && ok=0 ;;
       esac
       if [ $ok -eq 0 ]; then
-        printf '{"note":"자동 확인: 이미 해결됨"}' | curl -sf -m 10 -X POST -K "$AUTH" -H 'Content-Type: application/json; charset=utf-8' --data-binary @- "$URL/api/todos/$id/drop" >/dev/null || true
+        printf '{"note":"%s"}' "$(t '자동 확인: 이미 해결됨' 'checked automatically: already solved')" | curl -sf -m 10 -X POST -K "$AUTH" -H 'Content-Type: application/json; charset=utf-8' --data-binary @- "$URL/api/todos/$id/drop" >/dev/null || true
       fi
     done
   }
-  # 설정의 wait 훅 timeout(86400초, 하루)보다 조금 짧게. 옛 설정(3600)이면 그때 Claude Code가 끊고 다음 Stop에서 다시 기다림
+  # a little shorter than the wait hook timeout in the settings (86400 seconds). With an older 3600 Claude Code cuts it off and the next Stop waits again
   end=$(( $(date +%s) + ${AI_HUB_WAIT_SECS:-86000} ))
   while [ "$(date +%s)" -lt "$end" ]; do
     checks
-    R=$(curl -sf -m 60 -K "$AUTH" -H "X-Hub-Machine: $MH" "$URL/api/inbox?session=$S&v=2") || { sleep 15; continue; }
+    R=$(curl -sf -m 60 -K "$AUTH" -H "X-Hub-Machine: $MH" "$URL/api/inbox?session=$S&v=3") || { sleep 15; continue; }
     if [ -n "$R" ]; then
       rm -f "$L"
       R=$(printf '%s\n' "$R" | fetch_attachments)
-      # 다른 세션이 허브로 보낸 것([허브 전달: …])은 사용자 지시로 표시하지 않음 — 보낸 세션 이름 줄을 그대로
+      # What another session or the hub itself sent ([Hub relay: ...]) is never marked as coming from the user: its own first line stays
       case "$R" in
-        '[허브 전달: '*) printf '%s\n' "$R" >&2 ;;
-        *) printf '[AI 허브에서 사용자가 보낸 지시]\n%s\n' "$R" >&2 ;;
+        '[Hub relay: '* | '[허브 전달: '*) printf '%s\n' "$R" >&2 ;;
+        *) { t '[AI 허브에서 사용자가 보낸 지시]' '[Instruction from the user via AI Hub]'; printf '%s\n' "$R"; } >&2 ;;
       esac
       exit 2
     fi
@@ -94,19 +96,19 @@ if [ "$1" = wait ]; then
   rm -f "$L"; exit 0
 fi
 
-# Stop: 마지막 답(최근 사용자 지시 뒤 assistant 글)을 last_assistant_message로, 마지막 assistant 줄의 모델 id를 model로, 세션 이름·토큰을 붙임(허브 카드에 모델 표시). python 없으면 그냥 보냄
-# (0.1.84) 요즘 Claude Code는 Stop에 model을 넣어 줌 → 예전 'model 있으면 건너뜀' 때문에 이름(--name)·토큰이 안 갔음. 빠진 것만 채우니 늘 돌림
+# Stop: adds the last answer (assistant text after the latest user turn), the model id, the session name and token counts. Without python the input is sent as it is
+# Always runs, even when Claude Code already gives the model: only missing fields are filled
 if printf '%s' "$IN" | grep -q '"hook_event_name" *: *"Stop"'; then
-  PY=; for p in python3 python; do "$p" -c '' 2>/dev/null && PY=$p && break; done # 윈도우 python3은 스토어 바로가기일 수 있음
+  PY=; for p in python3 python; do "$p" -c '' 2>/dev/null && PY=$p && break; done # python3 on Windows can be just a link to the Store
   if [ -n "$PY" ]; then
     OUT=$(printf '%s' "$IN" | "$PY" -c "
 import json,sys
-d=json.loads(sys.stdin.buffer.read().decode('utf-8','replace')); buf=[]; md=None; us={}; last=None; ti=None # 윈도우 파이썬은 stdin을 cp949로 읽어 한글이 깨짐(0.1.38~0.1.40 PC 답) → 바이트로 읽어 UTF-8
+d=json.loads(sys.stdin.buffer.read().decode('utf-8','replace')); buf=[]; md=None; us={}; last=None; ti=None # read bytes as UTF-8: Python on Windows would decode stdin with the local code page
 try:
     for line in open(d.get('transcript_path') or '',encoding='utf-8'):
         try: e=json.loads(line)
         except Exception: continue
-        if e.get('type')=='custom-title' and e.get('customTitle'): ti=e['customTitle'] # /rename·--name 세션 이름 → 허브 이름
+        if e.get('type')=='custom-title' and e.get('customTitle'): ti=e['customTitle'] # session name from /rename or --name
         c=(e.get('message') or {}).get('content')
         if e.get('type')=='user':
             if isinstance(c,str) or not any(isinstance(x,dict) and x.get('type')=='tool_result' for x in (c or [])): buf=[]; us={}
@@ -120,7 +122,7 @@ t='\n\n'.join(x for x in buf if x.strip()).strip()
 if t and not d.get('last_assistant_message'): d['last_assistant_message']=t[-8000:]
 if md and md!='<synthetic>' and not d.get('model'): d['model']=md
 if ti: d['hub_title']=str(ti)[:80]
-# 이 턴의 토큰 합(메시지 id로 겹치지 않게)만 허브에 보냄 — 대화 전문은 안 보냄. ctx = 마지막 요청의 입력(캐시 포함) = 컨텍스트 크기
+# only the token totals of this turn go to the hub (once per message id), never the transcript. ctx = input of the last request including cache = context size
 if us:
     g=lambda u,k: int(u.get(k) or 0)
     d['hub_usage']={'in':sum(g(u,'input_tokens') for u in us.values()),'out':sum(g(u,'output_tokens') for u in us.values()),'cr':sum(g(u,'cache_read_input_tokens') for u in us.values()),'cw':sum(g(u,'cache_creation_input_tokens') for u in us.values()),'ctx':g(last,'input_tokens')+g(last,'cache_read_input_tokens')+g(last,'cache_creation_input_tokens')}
@@ -129,7 +131,7 @@ print(json.dumps(d))
   fi
 fi
 
-# 세션이 켜질 때: 그 폴더 CLAUDE.md의 첫 "# 제목"을 세션 설명 후보로 보냄(허브에서 ✎로 적은 설명이 먼저)
+# On session start: the first "# heading" of CLAUDE.md in that folder becomes the description (one typed on the page wins)
 DH=
 if printf '%s' "$IN" | grep -q '"hook_event_name" *: *"SessionStart"'; then
   CW=$(printf '%s' "$IN" | sed -n 's/.*"cwd" *: *"\([^"]*\)".*/\1/p' | head -1 | sed 's/\\\\/\\/g')

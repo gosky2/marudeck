@@ -6,7 +6,7 @@ import vm from 'node:vm';
 // Every Korean phrase on the page goes through T() and has an English entry in web/en.js.
 const EN = vm.runInNewContext(fs.readFileSync(new URL('web/en.js', import.meta.url), 'utf8') + ';({ ...EN, ...EN_PAGE })');
 const KO = /[가-힣]/;
-const STORED = /^\[?첨부|^\(첨부만 보냄\)|^\[추가 요청:|^나$|^파일 지움$|^세션이 거둬들임$|^거절$|^\n/; // written into messages, paths or notes, so the same in every language
+const STORED = /^첨부$|^나$|^파일 지움$|^세션이 거둬들임$|^거절$|^\n/; // compared with what the server stored
 const english = {
   create(ctx) {
     const need = (node, key) => { if (KO.test(key) && !Object.hasOwn(EN, key)) ctx.report({ node, message: `no English in web/en.js: ${JSON.stringify(key)}` }); };

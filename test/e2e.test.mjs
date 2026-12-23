@@ -18,9 +18,11 @@ fs.symlinkSync(path.join(SRC, 'node_modules'), path.join(repo, 'node_modules'));
 const stub = path.join(tmp, 'claude');
 fs.writeFileSync(stub, `#!/bin/sh\nprintf '%s\\n' "$PWD :: $*" >> "${tmp}/claude.log"\ncase "$PWD" in *untrusted*) echo 'Workspace not trusted. Run claude there once.' >&2; exit 1;; esac\ncase "$1" in\n  agents) echo '[]';;\n  --version) echo '9.9.9 (stub)';;\n  *) echo 'started 1a2b3c4d';;\nesac\n`, { mode: 0o755 });
 const port = 4300 + Math.floor(Math.random() * 500);
-const env = { ...process.env, HOME: home, USERPROFILE: home, AIHUB_CLAUDE_DIR: claudeDir, AIHUB_CLAUDE_BIN: stub, AIHUB_MACHINE: 'testbox' };
+const env = { ...process.env, HOME: home, USERPROFILE: home, AIHUB_CLAUDE_DIR: claudeDir, AIHUB_CLAUDE_BIN: stub, AIHUB_MACHINE: 'testbox', LC_ALL: 'en_US.UTF-8' };
+let korean = false;
 const aihub = (...a) => {
   const r = spawnSync(process.execPath, [path.join(repo, 'cli/aihub.mjs'), ...a], { cwd: repo, env, encoding: 'utf8' });
+  if (!korean) assert.doesNotMatch(r.stdout + r.stderr, /[가-힣]/, a.join(' '));
   return { code: r.status, out: r.stdout + r.stderr };
 };
 
@@ -53,9 +55,10 @@ test('init → start → hooks → sessions → tools → stop', async (t) => {
   assert.match(r.out, /started "\[testbox\] pm".*id 1a2b3c4d/s);
   const md = fs.readFileSync(path.join(ws, 'pm', 'CLAUDE.md'), 'utf8');
   assert.match(md, /^# \[testbox\] pm — PM/);
-  assert.match(md, /우회하지 않습니다/);
+  assert.match(md, /No workarounds/);
   assert.doesNotMatch(md, /\{\{\w+\}\}/);
   const log = fs.readFileSync(path.join(tmp, 'claude.log'), 'utf8');
+  assert.doesNotMatch(md + log, /[가-힣]/);
   assert.match(log, new RegExp(`${path.join(ws, 'pm')} :: --bg -n \\[testbox\\] pm --model opus --effort high`)); // role defaults from roles/roles.json
   assert.equal(aihub('session', 'add', 'pm').code, 1); // no duplicates
   assert.equal(aihub('session', 'add', 'x', '--role', 'nope').code, 1);
@@ -65,7 +68,7 @@ test('init → start → hooks → sessions → tools → stop', async (t) => {
   fs.writeFileSync(path.join(ws, 'mine', 'CLAUDE.md'), '# my own rules\n');
   r = aihub('session', 'add', 'mine', '--role', 'dev'); assert.equal(r.code, 0, r.out);
   assert.equal(fs.readFileSync(path.join(ws, 'mine', 'CLAUDE.md'), 'utf8'), '# my own rules\n');
-  assert.match(fs.readFileSync(path.join(ws, 'mine', 'CLAUDE.aihub.md'), 'utf8'), /개발/);
+  assert.match(fs.readFileSync(path.join(ws, 'mine', 'CLAUDE.aihub.md'), 'utf8'), /development/);
   // a folder Claude Code does not trust yet: explain how, do not touch Claude's trust settings
   r = aihub('session', 'add', 'untrusted', '--role', 'dev');
   assert.equal(r.code, 1); assert.match(r.out, /accept the trust question/);
@@ -87,7 +90,7 @@ test('init → start → hooks → sessions → tools → stop', async (t) => {
   const say = (to, message) => spawnSync('sh', [path.join(claudeDir, 'hub-hook.sh')], { env, encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PostToolUse', session_id: 'abc-123', tool_name: 'SendMessage', tool_input: { to, message } }) });
   say('[testbox] api', '@done T1 | endpoint added | server/health.js | docs');
   say('bridge:session_x', '@done T1 | endpoint added | server/health.js | docs'); // same message, second route
-  r = aihub('task', 'ls'); assert.match(r.out, /T1 \[done\] Add \/health — \[testbox\] PM \| endpoint added · 남은 것: docs \| server\/health\.js/);
+  r = aihub('task', 'ls'); assert.match(r.out, /T1 \[done\] Add \/health — \[testbox\] PM \| endpoint added · Left: docs \| server\/health\.js/);
   assert.match(aihub('task', 'digest').out, /T1 \[done\]/);
   assert.match(aihub('task', 'digest').out, /no changes/);
   assert.equal(aihub('task', 'done', 'T99').code, 1);
@@ -95,6 +98,17 @@ test('init → start → hooks → sessions → tools → stop', async (t) => {
   r = aihub('role', 'add', 'qa', '--from', 'dev', '--effort', 'medium'); assert.equal(r.code, 0, r.out);
   assert.match(aihub('role', 'list').out, /^qa\s+opus\s+medium/m);
   
+  // Korean hub: roles, first prompt and scripts switch, and a CLAUDE.md written in English is still recognized
+  korean = true;
+  fs.writeFileSync(path.join(repo, '.env'), fs.readFileSync(path.join(repo, '.env'), 'utf8').replace(/^HUB_LANG=.*\n/m, '')); // an install from before HUB_LANG
+  assert.match(aihub('init', '--lang', 'ko').out, /set HUB_LANG=ko/); assert.doesNotMatch(aihub('init').out, /HUB_LANG/);
+  assert.equal(aihub('session', 'add', 'pm', '--role', 'pm', '--force').code, 0);
+  assert.match(fs.readFileSync(path.join(ws, 'pm', 'CLAUDE.md'), 'utf8'), /우회하지 않습니다/);
+  assert.match(fs.readFileSync(path.join(tmp, 'claude.log'), 'utf8'), /CLAUDE\.md를 읽고/);
+  aihub('hook', 'install'); assert.match(fs.readFileSync(path.join(claudeDir, 'ai-hub.env'), 'utf8'), /^AI_HUB_LANG=ko$/m);
+  assert.match(task('digest').stdout + task('start').stderr, /작업 번호를 적으세요/);
+  assert.equal(aihub('init', '--lang', 'fr').code, 1);
+
   r = aihub('hook', 'uninstall'); assert.equal(r.code, 0, r.out);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf8')).hooks, {});
   assert.match(aihub('stop').out, /hub stopped/);

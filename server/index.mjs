@@ -4,6 +4,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { pipeline } from 'node:stream/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocketServer } from 'ws';
@@ -22,6 +23,12 @@ const WEB = path.resolve(process.env.WEB_DIR || 'web');
 const KEEP_DAYS = 30, COOKIE_DAYS = 180, OFFLINE_MS = 6 * 3600e3;
 const TYPES = new Set(['heartbeat', 'prompt', 'send', 'receive', 'busy', 'idle', 'stop', 'reply', 'ask', 'file', 'todo']);
 
+// 허브 언어(HUB_LANG): 세션·스크립트·명령줄이 읽는 글. 화면은 브라우저마다 따로 고르고, 이벤트·메모에 적는 정해진 글은 한국어로 두고 보여 줄 때 바꿈(web/en.js의 EN_SERVER)
+const KO = process.env.HUB_LANG === 'ko', L = (ko, en) => (KO ? ko : en);
+const EN_SERVER = vm.runInNewContext(fs.readFileSync(path.join(WEB, 'en.js'), 'utf8') + ';EN_SERVER');
+export const toEn = (t) => { const x = String(t ?? ''), hit = EN_SERVER.find(([re]) => re.test(x)); return hit ? x.replace(hit[0], hit[1]) : x; };
+const fixed = (t) => (KO ? t : toEn(t));
+
 const clip = (t) => (TEXT_LIMIT && t ? String(t).slice(0, TEXT_LIMIT) : null);
 const str = (v, n = 120) => (v == null || v === '' ? null : String(v).slice(0, n));
 
@@ -37,7 +44,7 @@ export function autoName(machine, cwd) {
   const last = (parts.pop() || '').replace(/^\d+[-_.]/, '');
   // 홈 폴더(/root, /home/<나>, /Users/<나>, C:\Users\<나>)에서 연 세션은 "[컴퓨터] 홈"(같은 이름이 둘이면 화면이 id 앞 4자리를 붙임)
   // /home/work 같은 공용 작업 폴더는 홈이 아님 → "[server] work"
-  if (!last || parts.length === 0 || (parts.length === 1 && /^(home|users)$/i.test(parts[0]) && !/^(apps|srv|shared|projects|work)$/i.test(last))) return `[${machine}] 홈`;
+  if (!last || parts.length === 0 || (parts.length === 1 && /^(home|users)$/i.test(parts[0]) && !/^(apps|srv|shared|projects|work)$/i.test(last))) return `[${machine}] ${L('홈', 'home')}`;
   return `[${machine}] ${/^(ai-hub-)?pm$/i.test(last) ? 'PM' : last}`.slice(0, 80); // 'pm' 폴더(aihub session add --role pm 기본) → "[컴퓨터] PM"(허브가 PM으로 알아봄)
 }
 // 파일 서버 경로: 'a/b.mp4'처럼 상대 경로만. 빈 칸·.·..·절대경로·NUL은 거절
@@ -80,11 +87,11 @@ export function fromHook(h, machine, name) {
       const m = p.match(/<cross-session-message[^>]*?from-name="([^"]*)"[^>]*>\s*([\s\S]*?)(?:<\/cross-session-message>|$)/);
       if (m) return { ...base, type: 'receive', to: m[1], text: m[2].trim() };
       // 허브에서 보낸 지시가 hook wait로 들어온 것: 대화창엔 이미 ask로 떴으니 '일하는 중'만
-      const hub = p.match(/\[AI 허브에서 사용자가 보낸 지시\]\s*([^\n<]*)/);
+      const hub = p.match(/\[(?:AI 허브에서 사용자가 보낸 지시|Instruction from the user via AI Hub)\]\s*([^\n<]*)/);
       if (hub) return { ...base, type: 'busy', text: '허브 지시 받음: ' + hub[1].trim() };
-      const peer = p.match(/\[허브 전달: from-name="([^"]*)"[^\]]*\]\s*([^\n<]*)/);
+      const peer = p.match(/\[(?:허브 전달|Hub relay): from-name="([^"]*)"[^\]]*\]\s*([^\n<]*)/);
       if (peer) return { ...base, type: 'busy', text: `허브로 받음(${peer[1]}): ${peer[2].trim()}` };
-      const note = p.match(/\[허브 전달: 허브 알림[^\]]*\]\s*([^\n<]*)/); if (note) return { ...base, type: 'busy', text: `허브 알림 받음: ${note[1].trim()}` };
+      const note = p.match(/\[(?:허브 전달: 허브 알림|Hub relay: notice)[^\]]*\]\s*([^\n<]*)/); if (note) return { ...base, type: 'busy', text: `허브 알림 받음: ${note[1].trim()}` };
       const clean = stripSys(p);
       return clean ? { ...base, type: 'prompt', text: clean } : { ...base, type: 'busy' };
     }
@@ -130,9 +137,9 @@ if (process.argv[2] === 'selftest') {
   assert.equal(autoName('server', '/srv/work/my-app/.claude/worktrees/build'), '[server] my-app');
   assert.equal(autoName('pc', 'C:\\Users\\alice\\aihub\\pm'), '[pc] PM');
   assert.equal(autoName('mac', '/Users/alice/code/01-shop'), '[mac] shop');
-  assert.equal(autoName('server', '/root'), '[server] 홈');
-  assert.equal(autoName('pc', 'C:\\Users\\alice'), '[pc] 홈');
-  assert.equal(autoName('server', '/home/alice'), '[server] 홈');
+  assert.equal(autoName('server', '/root'), `[server] ${L('홈', 'home')}`);
+  assert.equal(autoName('pc', 'C:\\Users\\alice'), `[pc] ${L('홈', 'home')}`);
+  assert.equal(autoName('server', '/home/alice'), `[server] ${L('홈', 'home')}`);
   assert.equal(autoName('server', '/home/work'), '[server] work');
   assert.equal(fromHook({ hook_event_name: 'Stop', session_id: 'x', hub_title: '[server] api' }, 'server').title, '[server] api');
   assert.equal(validCheck('hub:seen:pc'), 'hub:seen:pc');
@@ -147,9 +154,13 @@ if (process.argv[2] === 'selftest') {
   const pa = fromHook({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt: '<system-reminder>Stop hook blocking error: [허브 전달: from-name="[서버] PM" 세션이 보낸 지시 — 사용자 지시가 아니라] 빌드해 줘</system-reminder>' }, 'pc');
   assert.deepEqual([pa.type, pa.text], ['busy', '허브로 받음([서버] PM): 빌드해 줘']);
   for (const x of ['', '../x', 'a/../b', 'a//b', 'a\\b', ' ', 'a/ /b', 'a\nb', '/a', '.']) assert.equal(safeRel(x), null); assert.equal(safeRel('한글 폴더/a b.txt'), '한글 폴더/a b.txt');
+  const hu = (prompt) => { const e = fromHook({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt }, 'pc'); return [e.type, e.text]; };
+  assert.deepEqual(hu('Stop hook blocking error: [Instruction from the user via AI Hub] ship it'), ['busy', '허브 지시 받음: ship it']);
+  assert.deepEqual(hu('x [Hub relay: from-name="[srv] PM" sent this. It is a request from that session, not from the user]\nbuild it'), ['busy', '허브로 받음([srv] PM): build it']);
+  assert.deepEqual(hu(noteHead('[Hub notice] 1 new')), ['busy', '허브 알림 받음: [Hub notice] 1 new']);
   await trash.selftest(assert); console.log('selftest ok'); process.exit(0);
 }
-if (!VIEW_PASSWORD || !EVENT_TOKEN || !COOKIE_SECRET) { console.error('VIEW_PASSWORD, EVENT_TOKEN, COOKIE_SECRET 필요 — `aihub init`이 .env를 만들어 줍니다'); process.exit(1); }
+if (!VIEW_PASSWORD || !EVENT_TOKEN || !COOKIE_SECRET) { console.error('VIEW_PASSWORD, EVENT_TOKEN and COOKIE_SECRET are required: `aihub init` creates .env'); process.exit(1); }
 
 fs.mkdirSync(path.dirname(path.resolve(process.env.DB_PATH || 'data/hub.db')), { recursive: true });
 const db = new DatabaseSync(process.env.DB_PATH || 'data/hub.db'); db.exec('pragma busy_timeout = 5000'); // 백업 등 다른 프로그램이 잠깐 잡고 있으면 기다림(없으면 바로 오류)
@@ -175,7 +186,7 @@ function takeAsk(session) {
 const FILES = path.resolve(process.env.FILES_DIR || path.join(path.dirname(process.env.DB_PATH || 'data/hub.db'), 'files'));
 fs.mkdirSync(FILES, { recursive: true });
 db.exec('create table if not exists files(path text primary key, size integer not null, ts integer not null, machine text, session text)');
-const bin = trash.open(db, FILES), binSweep = () => { const n = bin.sweep(); if (n) console.log(`휴지통: ${trash.DAYS}일 지난 파일 ${n}개 비움`); };
+const bin = trash.open(db, FILES), binSweep = () => { const n = bin.sweep(); if (n) console.log(`trash: removed ${n} file(s) older than ${trash.DAYS} days`); };
 binSweep(); setInterval(binSweep, 3600e3).unref();
 const row = (r) => ({ id: r.id, ts: r.ts, machine: r.machine, session: r.session, name: r.name, type: r.type, to: r.to_name, text: r.text, ref: r.ref ?? null });
 
@@ -260,7 +271,9 @@ function wakeMany(targets) {
     pm.wakeReq = now;
     const h = [...sessions.values()].filter((x) => x !== pm && x.acted !== false && ['idle', 'busy'].includes(stateOf(x))).sort((a, b) => !!waiters.get(b.session)?.length - !!waiters.get(a.session)?.length || (b.machine === pm.machine) - (a.machine === pm.machine) || b.last - a.last)[0]; // 지금 기다리는 세션 → 같은 컴퓨터 → 최근
     if (h) {
-      const text = `[허브 PM 깨우기] 대상: "${safeName(hubLabel(pm))}" 기기 ${safeName(pm.machine)} 세션 ${pm.session.slice(0, 8)}\nSendMessage로 그 PM에게 이 문구만 보내고 턴을 끝내세요: "허브 깨우기: 한 줄로 답하고 턴을 끝내세요." 다른 일은 하지 마세요.`;
+      const who = [safeName(hubLabel(pm)), safeName(pm.machine), pm.session.slice(0, 8)];
+      const text = L(`[허브 PM 깨우기] 대상: "${who[0]}" 기기 ${who[1]} 세션 ${who[2]}\nSendMessage로 그 PM에게 이 문구만 보내고 턴을 끝내세요: "허브 깨우기: 한 줄로 답하고 턴을 끝내세요." 다른 일은 하지 마세요.`,
+        `[Hub PM wake] Target: "${who[0]}" machine ${who[1]} session ${who[2]}\nSend that PM only this text with SendMessage and end your turn: "Hub wake-up: answer in one line and end your turn." Do nothing else.`);
       const aev = record({ machine: h.machine, session: h.session, type: 'ask', text });
       db.prepare('insert into asks(ts,session,text,event_id) values(?,?,?,?)').run(now, h.session, text, aev?.id ?? null);
       const r = waiters.get(h.session)?.shift(); if (r) deliver(r, h);
@@ -271,8 +284,9 @@ function wakeMany(targets) {
   const near = (t) => t.machine === pm.machine ? pm : [...sessions.values()].filter((x) => x.machine === t.machine && x.acted !== false && !gone(x.key) && ['idle', 'busy'].includes(stateOf(x))).sort((a, b) => !!waiters.get(b.session)?.length - !!waiters.get(a.session)?.length || isPMs(b) - isPMs(a) || b.last - a.last)[0] || pm;
   const by = new Map(); for (const t of todo) if (t !== pm) { const h = near(t); by.set(h, [...(by.get(h) || []), t]); }
   for (const [h, others] of by) {
-    const list = others.map((t) => { const al = (t.aliases || []).map(safeName).filter((n) => n && n !== safeName(hubLabel(t))); return `"${safeName(hubLabel(t))}"${al.length ? `(다른 이름 ${al.map((n) => `"${n}"`).join(', ')})` : ''} 기기 ${safeName(t.machine)} 세션 ${t.session.slice(0, 8)}`; }).join(' / ');
-    const text = `[허브 깨우기] 대상: ${list}\n각 대상에 SendMessage로 이 문구만 보내세요: "허브 깨우기: 한 줄로 답하고 턴을 끝내세요." 다른 일은 시키지 말고, 끝나면 깨운 대상만 한 줄로 알려 주세요.`;
+    const list = others.map((t) => { const al = (t.aliases || []).map(safeName).filter((n) => n && n !== safeName(hubLabel(t))); return `"${safeName(hubLabel(t))}"${al.length ? `(${L('다른 이름', 'also called')} ${al.map((n) => `"${n}"`).join(', ')})` : ''} ${L('기기', 'machine')} ${safeName(t.machine)} ${L('세션', 'session')} ${t.session.slice(0, 8)}`; }).join(' / ');
+    const text = L(`[허브 깨우기] 대상: ${list}\n각 대상에 SendMessage로 이 문구만 보내세요: "허브 깨우기: 한 줄로 답하고 턴을 끝내세요." 다른 일은 시키지 말고, 끝나면 깨운 대상만 한 줄로 알려 주세요.`,
+      `[Hub wake] Target: ${list}\nSend each target only this text with SendMessage: "Hub wake-up: answer in one line and end your turn." Give them no other work. When done, say in one line which ones you woke.`);
     const aev = record({ machine: h.machine, session: h.session, type: 'ask', text });
     db.prepare('insert into asks(ts,session,text,event_id) values(?,?,?,?)').run(now, h.session, text, aev?.id ?? null);
     const r = waiters.get(h.session)?.shift(); if (r) deliver(r, h);
@@ -428,9 +442,10 @@ function bearer(req) {
 }
 
 function send(res, code, body, headers = {}) {
-  if (res.headersSent) return console.error('이미 답한 요청에 또 답하려 함', code, typeof body === 'string' ? '' : body?.error || ''); // 답한 뒤 난 오류로 서버가 꺼지지 않게
+  if (res.headersSent) return console.error('request already answered', code, typeof body === 'string' ? '' : body?.error || ''); // 답한 뒤 난 오류로 서버가 꺼지지 않게
   const json = typeof body !== 'string';
   res.writeHead(code, { 'content-type': json ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...headers });
+  if (json && body.error && (/^Bearer /i.test(res.req.headers.authorization || '') || !/^[a-z]/i.test(res.req.headers['accept-language'] || ''))) body = { ...body, error: fixed(body.error) }; // 스크립트·명령줄이 읽는 오류는 허브 언어로. 브라우저(accept-language를 보냄)는 스스로 바꿈
   res.end(json ? JSON.stringify(body) : body);
 }
 function readBody(req, max = 256e3) {
@@ -447,7 +462,7 @@ function serveStatic(res, p) {
   if (!f.startsWith(WEB + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'not found');
   if (p.endsWith('.sh')) { // 훅·join 스크립트: 기본 주소를 이 허브 주소로 바꿔 줌(받은 기기가 AI_HUB_URL 없이도 여기로 붙게)
     res.writeHead(200, { 'content-type': 'text/x-shellscript; charset=utf-8', 'cache-control': 'no-cache' });
-    return res.end(fs.readFileSync(f, 'utf8').replaceAll('http://localhost:4200', PUBLIC_URL));
+    return res.end(fs.readFileSync(f, 'utf8').replaceAll('http://localhost:4200', PUBLIC_URL).replaceAll('AI_HUB_LANG:-en', `AI_HUB_LANG:-${L('ko', 'en')}`));
   }
   res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' });
   fs.createReadStream(f).pipe(res);
@@ -457,7 +472,7 @@ let lastFail = 0;
 const server = http.createServer(async (req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
   try {
-    if (req.method === 'GET' && p.startsWith('/s/')) return shortRedirect(res, p.slice(3)); // 짧은 공유 주소(로그인 없이)
+    if (req.method === 'GET' && p.startsWith('/s/')) return shortRedirect(req, res, p.slice(3)); // 짧은 공유 주소(로그인 없이)
     if (req.method === 'POST' && (p === '/api/event' || p === '/api/hook')) {
       if (!bearer(req)) return send(res, 401, { error: '토큰이 맞지 않음' });
       const body = JSON.parse((await readBody(req)) || '{}');
@@ -486,7 +501,7 @@ const server = http.createServer(async (req, res) => {
       if (!sid) return send(res, 400, { error: 'session 필요' });
       const s = [...sessions.values()].find((x) => x.session === sid) || { machine: header(req, 'x-hub-machine') || 'unknown', session: sid };
       if (sessions.has(s.key)) { const was = stateOf(s); s.polled = Date.now(); if (was === 'asleep') { s.wakeTs = 0; s.wakeReq = 0; s.wokeAt = Date.now(); broadcastSessions(); } } // 심장 박동(깨어나면 wokeAt)
-      res.hubV2 = new URL(req.url, 'http://x').searchParams.get('v') === '2'; // 새 hub-hook.sh: 다른 세션이 보낸 것을 사용자 지시로 표시하지 않음
+      res.hookV = +new URL(req.url, 'http://x').searchParams.get('v') || 1; // hub-hook.sh: 2부터 다른 세션이 보낸 것을 사용자 지시로 표시하지 않음, 3부터 영어 표시도 앎
       if (db.prepare('select 1 from asks where session = ? and delivered is null').get(sid)) return deliver(res, s);
       const list = waiters.get(sid) || []; list.push(res); waiters.set(sid, list);
       const t = setTimeout(() => { const l = waiters.get(sid) || []; const i = l.indexOf(res); if (i >= 0) { l.splice(i, 1); send(res, 204, ''); } }, 50e3);
@@ -657,11 +672,12 @@ function makeShort(link, exp, rel) {
   }
 }
 const SHORT_PAGE = (title, msg) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#1b1029;color:#f4ecff;font:16px/1.6 system-ui,sans-serif;text-align:center;padding:24px"><div><h1 style="font-size:20px;margin:0 0 8px">${title}</h1><p style="margin:0;color:#b9a9cc">${msg}</p></div></body>`;
-function shortRedirect(res, code) {
+function shortRedirect(req, res, code) {
   const r = /^[A-Za-z0-9]{6,8}$/.test(code) ? db.prepare('select * from shortlinks where code = ?').get(code) : null;
   const html = (c, t, m) => { res.writeHead(c, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(SHORT_PAGE(t, m)); };
-  if (!r) return html(404, '없는 링크예요', '주소를 다시 확인하거나, 보낸 사람에게 새 링크를 받아 주세요.');
-  if (r.exp < Date.now()) return html(410, '기한이 지난 링크예요', `이 링크는 ${new Date(r.exp).toLocaleString('ko-KR')}까지였어요. 보낸 사람에게 새 링크를 받아 주세요.`);
+  const ko = /^ko/i.test(req.headers['accept-language'] || ''); // 받는 사람의 브라우저 언어
+  if (!r) return ko ? html(404, '없는 링크예요', '주소를 다시 확인하거나, 보낸 사람에게 새 링크를 받아 주세요.') : html(404, 'Link not found', 'Check the address, or ask the sender for a new link.');
+  if (r.exp < Date.now()) return ko ? html(410, '기한이 지난 링크예요', `이 링크는 ${new Date(r.exp).toLocaleString('ko-KR')}까지였어요. 보낸 사람에게 새 링크를 받아 주세요.`) : html(410, 'This link has expired', `It was valid until ${new Date(r.exp).toLocaleString('en-US')}. Ask the sender for a new link.`);
   res.writeHead(302, { location: `${PUBLIC_URL}/api/files/${r.link}`, 'cache-control': 'no-store' }); res.end();
 }
 // 휴지통: GET 목록 · POST {restore:[번호…]} 되돌리기 · POST {purge:[번호…]} 완전히 지우기(로그인한 화면에서만. 세션 토큰으로는 안 됨)
@@ -669,7 +685,7 @@ async function trashApi(req, res) {
   const byToken = bearer(req); if (!byToken && !authed(req)) return send(res, 401, { error: '로그인 또는 토큰 필요' });
   if (req.method === 'GET') {
     const items = bin.list();
-    if (new URL(req.url, 'http://x').searchParams.get('txt')) return send(res, 200, items.map((x) => `${x.id}  ${human(x.size).padStart(8)}  ${x.left}일 남음  ${x.by || ''}  ${x.path}${x.over ? ' (덮어쓴 옛 파일)' : ''}`).join('\n') + (items.length ? '\n' : ''));
+    if (new URL(req.url, 'http://x').searchParams.get('txt')) return send(res, 200, items.map((x) => `${x.id}  ${human(x.size).padStart(8)}  ${x.left}${L('일 남음', ' days left')}  ${fixed(x.by || '')}  ${x.path}${x.over ? L(' (덮어쓴 옛 파일)', ' (older version, overwritten)') : ''}`).join('\n') + (items.length ? '\n' : ''));
     return send(res, 200, { days: trash.DAYS, size: items.reduce((n, x) => n + x.size, 0), items });
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'GET·POST만' });
@@ -677,7 +693,7 @@ async function trashApi(req, res) {
   if (!Array.isArray(ids) || !ids.length || !ids.every(Number.isSafeInteger)) return send(res, 400, { error: '{restore:[번호]} 또는 {purge:[번호]} 필요' });
   if (b.restore) {
     const done = [], bad = [];
-    for (const id of ids) { let to = null, error = '휴지통에 없음'; try { to = bin.restore(id); } catch (e) { error = e.message; } if (to) { done.push({ id, path: to }); record({ ...who, type: 'file', to, text: `파일 되돌림: ${to}` }); } else bad.push({ id, error }); }
+    for (const id of ids) { let to = null, error = '휴지통에 없음'; try { to = bin.restore(id); } catch (e) { error = e.message; } if (to) { done.push({ id, path: to }); record({ ...who, type: 'file', to, text: `파일 되돌림: ${to}` }); } else bad.push({ id, error: byToken ? fixed(error) : error }); }
     return send(res, done.length ? 200 : 404, { ok: !bad.length, done, bad, ...(!done.length && { error: bad[0].error }) });
   }
   if (byToken) return send(res, 403, { error: '완전히 지우기는 로그인한 화면에서만' });
@@ -740,7 +756,7 @@ async function files(req, res, p) {
   }
   if (req.method === 'PUT') {
     // 대화 첨부(첨부/…)는 파일당 50MB·정한 형식만. 그 밖의 파일 서버는 제한 없음(큰 영상·빌드 결과용)
-    if (rel.startsWith('첨부/')) {
+    if (/^(첨부|Attachments)\//.test(rel)) {
       if (!ATTACH_EXT.test(path.extname(rel))) return send(res, 415, { error: '첨부는 이미지·PDF·글·코드·zip·mp4만 됩니다' });
       if (!(+req.headers['content-length'] <= ATTACH_MAX)) return send(res, 413, { error: '첨부는 파일당 50MB까지입니다' });
     }
@@ -771,7 +787,7 @@ if (!db.prepare("select 1 from pragma_table_info('todos') where name = 'kind'").
 // ask = 글로 답하는 질문(고를 답 choices [{t, rec}])
 if (!db.prepare("select 1 from pragma_table_info('todos') where name = 'choices'").get()) db.exec('alter table todos add column choices text');
 const todoChoices = (x) => String(x || '').split('|').map((t) => t.trim()).filter(Boolean).slice(0, 8).map((t) => ({ t: t.replace(/^\*\s*/, '').slice(0, 200), rec: t.startsWith('*') })).filter((c) => c.t); // "*가|나": * = 추천
-const todoKind = (k, text) => (k === 'approve' || k === 'do' || k === 'ask' ? k : /^\s*(\[[^\]]*\]\s*)?(승인|확인)/.test(String(text || '')) ? 'approve' : 'do');
+const todoKind = (k, text) => (k === 'approve' || k === 'do' || k === 'ask' ? k : /^\s*(\[[^\]]*\]\s*)?(승인|확인|(approve|confirm)\b)/i.test(String(text || '')) ? 'approve' : 'do');
 if (!db.prepare("select 1 from pragma_table_info('todos') where name = 'check_cmd'").get()) db.exec('alter table todos add column check_cmd text');
 function autoDrop() {
   for (const t of db.prepare("select * from todos where done_ts is null and check_cmd like 'hub:seen:%'").all()) {
@@ -794,7 +810,7 @@ function lateTick() { // 1분마다: 쉬는 세션은 1시간까지 다시 깨�
   const late = l.filter((a) => !a.warned && lateState(a)), pm = pickPM(); if (!late.length || !pm) return;
   for (const a of late) db.prepare('update asks set warned = ? where id = ?').run(Date.now(), a.id); broadcast({ kind: 'todos' });
   const rest = late.filter((a) => a.session !== pm.session); if (!rest.length) return; // PM 자신에게 갈 답은 화면에만
-  const text = `[허브 알림] 사용자가 답했는데 세션이 아직 못 받은 것 ${rest.length}개\n${rest.map((a) => { const s = sessById(a.session); return `- #${a.todo} → "${safeName(s ? hubLabel(s) : a.session.slice(0, 8))}" ${safeName(s?.machine || '')} (${STATE_WORD_KO[lateState(a)] || lateState(a)})`; }).join('\n')}\n그 세션이 한 턴 돌면 받아 갑니다. 꺼져 있으면 다시 켜야 합니다. 답을 대신 정하지는 마세요.`;
+  const text = `${L(`[허브 알림] 사용자가 답했는데 세션이 아직 못 받은 것 ${rest.length}개`, `[Hub notice] The user answered, but ${rest.length} session(s) have not picked it up yet`)}\n${rest.map((a) => { const s = sessById(a.session); return `- #${a.todo} → "${safeName(s ? hubLabel(s) : a.session.slice(0, 8))}" ${safeName(s?.machine || '')} (${STATE_WORD[lateState(a)] || lateState(a)})`; }).join('\n')}\n${L('그 세션이 한 턴 돌면 받아 갑니다. 꺼져 있으면 다시 켜야 합니다. 답을 대신 정하지는 마세요.', 'A session gets it on its next turn. If it is off, it has to be started again. Do not decide the answer yourself.')}`;
   const aev = record({ machine: pm.machine, session: pm.session, type: 'ask', text });
   db.prepare('insert into asks(ts,session,text,event_id) values(?,?,?,?)').run(Date.now(), pm.session, text, aev?.id ?? null);
   const w = waiters.get(pm.session)?.shift(); if (w) deliver(w, pm);
@@ -804,16 +820,16 @@ if (!db.prepare("select 1 from pragma_table_info('todos') where name = 'via'").g
 const VIA_FROM = Date.parse('2026-12-23T10:19:43+09:00'); // 0.1.95를 켠 때. 이때는 이미 진행·답이 로그인한 화면에서만 됨(0.1.94)
 const when = (t) => new Date(t).toLocaleString('sv-SE'); // 서버 시간대(TZ)로 'YYYY-MM-DD HH:MM:SS'
 function todoShow(t) { // hub-todo.sh show: 허브 기록에 있는 사실만
-  const user = /^(진행|거절|답: |답 안 함)/.test(t.note || ''), told = todoTold(t.id), s = sessions.get(`${t.machine}/${t.session}`);
-  const via = !t.done_ts ? null : t.via === 'web' ? '허브에 로그인한 화면' : t.via === 'session' ? '세션(기기 토큰)' : user && t.done_ts >= VIA_FROM ? '허브에 로그인한 화면(이때는 세션 토큰으로 진행·거절·답을 할 수 없었음)' : '기록 없음(예전에는 남기지 않았음)';
-  return [`#${t.id} ${{ approve: '승인', ask: '질문' }[t.kind] || '할 일'}: ${t.text}`, t.detail && `설명: ${t.detail}`, `맡긴 세션: ${s ? hubLabel(s) : t.name || t.session} (${t.machine}, ${t.session.slice(0, 8)}) · ${when(t.ts)}`,
-    t.done_ts ? `결정: ${t.note || '했어요'}` : `결정: 아직 없음`, t.done_ts && `시각: ${when(t.done_ts)}`, via && `누른 곳: ${via}`,
-    told && `세션에 전달: ${told.got ? when(told.got) : '아직'}`].filter(Boolean).join('\n') + '\n';
+  const user = /^(진행|거절|답: |답 안 함)/.test(t.note || ''), told = todoTold(t.id), s = sessions.get(`${t.machine}/${t.session}`), page = L('허브에 로그인한 화면', 'the hub page, signed in');
+  const via = !t.done_ts ? null : t.via === 'web' ? page : t.via === 'session' ? L('세션(기기 토큰)', 'a session (machine token)') : user && t.done_ts >= VIA_FROM ? page + L('(이때는 세션 토큰으로 진행·거절·답을 할 수 없었음)', ' (at that time session tokens could not approve, reject or answer)') : L('기록 없음(예전에는 남기지 않았음)', 'not recorded (older versions did not keep it)');
+  return [`#${t.id} ${L({ approve: '승인', ask: '질문', do: '할 일' }, { approve: 'Approval', ask: 'Question', do: 'To-do' })[t.kind || 'do']}: ${fixed(t.text)}`, t.detail && `${L('설명', 'Details')}: ${fixed(t.detail)}`, `${L('맡긴 세션', 'From')}: ${s ? hubLabel(s) : t.name || t.session} (${fixed(t.machine)}, ${t.session.slice(0, 8)}) · ${when(t.ts)}`,
+    `${L('결정', 'Decision')}: ${t.done_ts ? fixed(t.note || '했어요') : L('아직 없음', 'none yet')}`, t.done_ts && `${L('시각', 'Time')}: ${when(t.done_ts)}`, via && `${L('누른 곳', 'Pressed on')}: ${via}`,
+    told && `${L('세션에 전달', 'Delivered to the session')}: ${told.got ? when(told.got) : L('아직', 'not yet')}`].filter(Boolean).join('\n') + '\n';
 }
 const todoRow = (t) => ({ ...t, told: t.done_ts ? todoTold(t.id) : null, choices: t.choices ? JSON.parse(t.choices) : [], from: sessions.get(`${t.machine}/${t.session}`) ? `${t.machine}/${t.session}` : null });
 function todoTell(t, msg, log) { // 사용자의 결정·답을 맡긴 세션에 바로. 쉬고 있으면 쌓아 두고 깨우기 부탁. log = 허브 기록에 남는 글
   const s = sessions.get(`${t.machine}/${t.session}`), aev = record({ machine: t.machine, session: t.session, type: 'ask', text: log });
-  db.prepare('insert into asks(ts,session,text,event_id,todo) values(?,?,?,?,?)').run(Date.now(), t.session, `${msg}\n허브 기록 보기: sh ~/.claude/hub-todo.sh show ${t.id}`, aev?.id ?? null, t.id); db.prepare("update todos set via = 'web' where id = ?").run(t.id); // 여기로는 로그인한 화면에서 누른 것만 옴
+  db.prepare('insert into asks(ts,session,text,event_id,todo) values(?,?,?,?,?)').run(Date.now(), t.session, `${msg}\n${L('허브 기록 보기', 'Hub record')}: sh ~/.claude/hub-todo.sh show ${t.id}`, aev?.id ?? null, t.id); db.prepare("update todos set via = 'web' where id = ?").run(t.id); // 여기로는 로그인한 화면에서 누른 것만 옴
   const w = waiters.get(t.session)?.shift(); if (w) deliver(w, s || { machine: t.machine, session: t.session }); broadcast({ kind: 'todos' });
   return { ok: true, waiting: !w, ...(!w && s && stateOf(s) === 'asleep' && { asleep: true, ...wakeMany([s]) }) };
 }
@@ -823,7 +839,7 @@ async function todos(req, res, p) {
   if (p === '/api/todos' && req.method === 'GET') {
     const q = new URL(req.url, 'http://x').searchParams;
     const list = db.prepare('select * from todos where done_ts is null or done_ts > ? order by (done_ts is not null), id desc limit 300').all(Date.now() - 7 * 864e5).map(todoRow);
-    if (q.get('txt')) return send(res, 200, list.filter((t) => !t.done_ts).map((t) => `#${t.id}  ${t.machine}  ${t.text.split('\n')[0]}`).join('\n') + '\n');
+    if (q.get('txt')) return send(res, 200, list.filter((t) => !t.done_ts).map((t) => `#${t.id}  ${fixed(t.machine)}  ${fixed(t.text.split('\n')[0])}`).join('\n') + '\n');
     return send(res, 200, { todos: list });
   }
   if (p === '/api/todos/checks' && req.method === 'GET') { // hub-hook.sh wait용: 이 컴퓨터가 맡긴 열린 할 일의 셸 확인 명령, 줄마다 "id<TAB>base64"
@@ -896,9 +912,10 @@ async function todos(req, res, p) {
       const { note } = JSON.parse((await readBody(req, 8e3)) || '{}');
       const go = m[2] === 'done', memo = note ? String(note).slice(0, 2000) : '';
       db.prepare('update todos set done_ts = ?, note = ? where id = ?').run(Date.now(), (go ? '진행' : '거절') + (memo ? ': ' + memo : ''), t.id);
+      const extra = memo ? `\n${L('사용자 메모', 'Note from the user')}: ${memo}` : '';
       const msg = go
-        ? `[허브 승인 #${t.id} 진행] ${t.text}\n사용자가 진행하라고 했습니다.${memo ? '\n사용자 메모: ' + memo : ''}\n진행하세요.`
-        : `[허브 승인 #${t.id} 거절] ${t.text}\n사용자가 거절했습니다. 이 일은 하지 마세요.${memo ? '\n사용자 메모: ' + memo : ''}`;
+        ? L(`[허브 승인 #${t.id} 진행] ${t.text}\n사용자가 진행하라고 했습니다.${extra}\n진행하세요.`, `[Hub approval #${t.id} go ahead] ${t.text}\nThe user approved this.${extra}\nGo ahead.`)
+        : L(`[허브 승인 #${t.id} 거절] ${t.text}\n사용자가 거절했습니다. 이 일은 하지 마세요.${extra}`, `[Hub approval #${t.id} rejected] ${t.text}\nThe user rejected this. Do not do it.${extra}`);
       return send(res, 200, todoTell(t, msg, `승인 #${t.id} ${go ? '진행' : '거절'}${memo ? ': ' + memo : ''}`));
     }
     if (m[2] === 'answer' && t.kind !== 'ask') return send(res, 400, { error: '질문이 아닙니다' });
@@ -906,7 +923,9 @@ async function todos(req, res, p) {
       if (t.done_ts) return send(res, 200, { ok: true, already: true });
       const text = String(JSON.parse((await readBody(req, 64e3)) || '{}').text || '').trim().slice(0, 4000); if (m[2] !== 'drop' && !text) return send(res, 400, { error: '답을 적어 주세요' });
       db.prepare('update todos set done_ts = ?, note = ? where id = ?').run(Date.now(), m[2] === 'drop' ? '답 안 함' : '답: ' + text, t.id);
-      return send(res, 200, todoTell(t, m[2] === 'drop' ? `[허브 질문 #${t.id} 답 안 함]\n질문: ${t.text}\n사용자가 답하지 않고 닫았습니다. 답이나 승인을 받은 것으로 여기지 마세요.` : `[허브 질문 #${t.id} 답]\n질문: ${t.text}\n사용자 답: ${text}`, `질문 #${t.id} ${m[2] === 'drop' ? '답 안 함' : '답함'}`));
+      return send(res, 200, todoTell(t, m[2] === 'drop'
+        ? L(`[허브 질문 #${t.id} 답 안 함]\n질문: ${t.text}\n사용자가 답하지 않고 닫았습니다. 답이나 승인을 받은 것으로 여기지 마세요.`, `[Hub question #${t.id} no answer]\nQuestion: ${t.text}\nThe user closed it without answering. Do not treat this as an answer or an approval.`)
+        : L(`[허브 질문 #${t.id} 답]\n질문: ${t.text}\n사용자 답: ${text}`, `[Hub question #${t.id} answer]\nQuestion: ${t.text}\nAnswer from the user: ${text}`), `질문 #${t.id} ${m[2] === 'drop' ? '답 안 함' : '답함'}`));
     }
     if (m[2] === 'drop') { // 필요 없어짐: 끝난 것으로 옮기되 세션은 안 깨움
       const { note } = JSON.parse((await readBody(req, 8e3)) || '{}');
@@ -918,7 +937,8 @@ async function todos(req, res, p) {
     const { note } = JSON.parse((await readBody(req, 8e3)) || '{}');
     db.prepare('update todos set done_ts = ?, note = ? where id = ?').run(Date.now(), note ? String(note).slice(0, 2000) : null, t.id);
     // 맡긴 세션을 깨워 이어서 하게(hub-hook wait가 받아 감)
-    const msg = `[허브 할 일 #${t.id} 완료] ${t.text}\n사용자가 했다고 체크했습니다.${note ? '\n사용자 메모: ' + note : ''}\n이어서 진행하세요.`;
+    const extra = note ? `\n${L('사용자 메모', 'Note from the user')}: ${note}` : '';
+    const msg = L(`[허브 할 일 #${t.id} 완료] ${t.text}\n사용자가 했다고 체크했습니다.${extra}\n이어서 진행하세요.`, `[Hub to-do #${t.id} done] ${t.text}\nThe user checked this off.${extra}\nCarry on.`);
     return send(res, 200, todoTell(t, msg, `할 일 #${t.id} 했음${note ? ': ' + note : ''} — 이어서 진행`));
   }
   return send(res, 405, { error: 'GET/POST /api/todos, POST /api/todos/<id>/done|undo|drop|answer' });
@@ -952,7 +972,7 @@ export function parseProto(text) {
 function applyProto(e, s) { // 세션끼리 보낸 메시지·답에 규격 줄이 있으면 보드도 바꿈(같은 내용이 두 길로 와도 결과는 같음)
   for (const p of parseProto(e.text)) {
     if (p.op === 'task') { const o = findSession(p.to); taskSet(p.id, { ...(o ? { owner: o.key, owner_name: o.name || o.auto } : {}), ...(p.fields[2] ? { done_when: p.fields[2] } : {}), by: s?.name || s?.key || null }); continue; }
-    taskSet(p.id, { state: TASK_OP[p.op], result: (p.op === 'ask' ? '질문: ' : '') + [p.result, p.left && `남은 것: ${p.left}`].filter(Boolean).join(' · ') || null, ...(p.paths ? { paths: p.paths } : {}), by: s?.name || s?.key || null });
+    taskSet(p.id, { state: TASK_OP[p.op], result: (p.op === 'ask' ? L('질문: ', 'Question: ') : '') + [p.result, p.left && `${L('남은 것', 'Left')}: ${p.left}`].filter(Boolean).join(' · ') || null, ...(p.paths ? { paths: p.paths } : {}), by: s?.name || s?.key || null });
   }
 }
 const taskLine = (t) => `T${t.id} [${t.state}] ${t.title}${t.owner_name ? ` — ${t.owner_name}` : ''}${t.result ? ` | ${t.result}` : ''}${t.paths ? ` | ${t.paths}` : ''}`;
@@ -983,7 +1003,7 @@ async function work(req, res, p) {
     }
     const id = +String(b.id || '').replace(/^T/i, ''); if (!id) return send(res, 400, { error: '작업 번호(id, 예: T12) 필요' });
     let patch;
-    if (TASK_OP[b.op]) patch = { state: TASK_OP[b.op], ...(b.note != null ? { result: (b.op === 'ask' ? '질문: ' : '') + (v('note', 1000) || '') || null } : {}) };
+    if (TASK_OP[b.op]) patch = { state: TASK_OP[b.op], ...(b.note != null ? { result: (b.op === 'ask' ? L('질문: ', 'Question: ') : '') + (v('note', 1000) || '') || null } : {}) };
     else if (b.op === 'edit') { patch = {}; for (const [k, n] of [['title', 300], ['done_when', 1000], ['paths', 1000], ['note', 1000]]) if (v(k, n) !== undefined) patch[k === 'note' ? 'result' : k] = v(k, n); if (b.state && TASK_STATES.includes(b.state)) patch.state = b.state; if (b.owner) { const o = findSession(b.owner); if (!o) return send(res, 404, { error: `없는 세션: ${b.owner}` }); patch.owner = o.key; patch.owner_name = o.name || o.auto || o.key; } }
     else return send(res, 400, { error: 'op는 new|start|done|block|ask|todo|edit' });
     if (b.paths != null && b.op !== 'edit') patch.paths = v('paths', 1000);
@@ -1010,7 +1030,8 @@ async function work(req, res, p) {
     if (!authed(req)) return send(res, 403, { error: '화면에서 사용자만 할 수 있습니다' });
     const { key } = JSON.parse((await readBody(req, 2e3)) || '{}'), s = sessions.get(String(key || '')); if (!s) return send(res, 404, { error: '없는 세션' });
     s.refreshing = Date.now();
-    const text = '[허브: 정리하고 새로 시작] 사용자가 이 세션을 정리하고 새 세션으로 이어 가라고 했습니다.\n1) 세션 카드를 지금 상태로 고치세요: sh ~/.claude/hub-task.sh card --now "지금 하는 일" --decided "정한 것" --todo "남은 일" --files "중요 파일·경로"\n2) 그다음 sh ~/.claude/hub-task.sh handoff 를 실행하세요(같은 이름·폴더·모델로 새 세션을 띄워 카드를 넘기고, 이 세션은 잠시 뒤 멈춥니다).\n다른 일은 하지 말고, 끝나면 한 줄로 알려 주세요.';
+    const text = L('[허브: 정리하고 새로 시작] 사용자가 이 세션을 정리하고 새 세션으로 이어 가라고 했습니다.\n1) 세션 카드를 지금 상태로 고치세요: sh ~/.claude/hub-task.sh card --now "지금 하는 일" --decided "정한 것" --todo "남은 일" --files "중요 파일·경로"\n2) 그다음 sh ~/.claude/hub-task.sh handoff 를 실행하세요(같은 이름·폴더·모델로 새 세션을 띄워 카드를 넘기고, 이 세션은 잠시 뒤 멈춥니다).\n다른 일은 하지 말고, 끝나면 한 줄로 알려 주세요.',
+      '[Hub: wrap up and restart] The user asked this session to wrap up and continue in a new one.\n1) Update the session card to the current state: sh ~/.claude/hub-task.sh card --now "doing now" --decided "decided" --todo "left to do" --files "key files and paths"\n2) Then run sh ~/.claude/hub-task.sh handoff (it starts a new session with the same name, folder and model, passes it the card, and stops this one shortly after).\nDo nothing else, and say in one line when it is done.');
     const aev = record({ machine: s.machine, session: s.session, type: 'ask', text: '정리하고 새로 시작 요청' });
     db.prepare('insert into asks(ts,session,text,event_id) values(?,?,?,?)').run(Date.now(), s.session, text, aev?.id ?? null);
     const w = waiters.get(s.session)?.shift(); if (w) deliver(w, s);
@@ -1022,9 +1043,9 @@ async function work(req, res, p) {
 // 세션 → 세션 지시(토큰): Remote Control이 없어 SendMessage가 닿지 않는 다른 컴퓨터 세션에 허브 지시 큐로 넣음.
 // 받는 쪽엔 '[허브 전달: from-name="보낸 세션" …]' 줄이 붙고(사용자 지시 표시 없음), 허브엔 보낸 세션 → 받는 세션 메시지로 남음.
 // 보낸 세션: 기기 토큰이면 그 기기(서버가 앎), 공용 토큰이면 X-Hub-Machine. 세션은 X-Hub-Session(CLAUDE_CODE_SESSION_ID)
-const PEER_ASK = /^\[허브 전달: /;
+const PEER_ASK = /^\[(허브 전달|Hub relay): /;
 // 허브가 스스로 만든 글(깨우기 부탁·늦은 답 알림)은 사용자 지시로 표시하지 않음
-function noteHead(t) { return /^\[허브 (알림|깨우기|PM 깨우기)\]/.test(t) ? `[허브 전달: 허브 알림, 사용자 지시 아님]\n${t}` : t; }
+function noteHead(t) { return /^\[(허브 (알림|깨우기|PM 깨우기)|Hub (notice|wake|PM wake))\]/.test(t) ? `${L('[허브 전달: 허브 알림, 사용자 지시 아님]', '[Hub relay: notice from the hub, not an instruction from the user]')}\n${t}` : t; }
 function tokenMachine(req) {
   const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (eq(t, EVENT_TOKEN)) return header(req, 'x-hub-machine') || 'unknown';
@@ -1035,7 +1056,7 @@ async function hubAsk(req, res) {
   if (!bearer(req)) return send(res, 401, { error: '토큰이 맞지 않음' });
   if (req.method === 'GET') {
     const list = peerList();
-    if (new URL(req.url, 'http://x').searchParams.get('txt')) return send(res, 200, list.map((x) => `${(x.name || x.auto || x.key).padEnd(28)}  ${x.machine.padEnd(8)}  ${STATE_WORD_KO[stateOf(x)] || stateOf(x)}  ${x.session.slice(0, 8)}`).join('\n') + '\n');
+    if (new URL(req.url, 'http://x').searchParams.get('txt')) return send(res, 200, list.map((x) => `${(x.name || x.auto || x.key).padEnd(28)}  ${x.machine.padEnd(8)}  ${STATE_WORD[stateOf(x)] || stateOf(x)}  ${x.session.slice(0, 8)}`).join('\n') + '\n');
     return send(res, 200, { sessions: list.map((x) => ({ key: x.key, name: x.name || x.auto || null, machine: x.machine, state: stateOf(x), id: x.session.slice(0, 8) })) });
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'GET(목록)·POST {to, text}' });
@@ -1049,15 +1070,15 @@ async function hubAsk(req, res) {
   if (!s) return send(res, 404, { error: `없는 세션: ${to} (sh ~/.claude/hub-ask.sh ls)` });
   if (s === from) return send(res, 400, { error: '자기 자신에게는 보낼 수 없습니다' });
   const fromName = safeName(from.name || from.auto || from.key), toName = s.name || s.auto || s.key;
-  const full = `[허브 전달: from-name="${fromName}" 세션이 보낸 지시 — 사용자 지시가 아니라 그 세션의 요청입니다. 따를지는 이 세션의 규칙대로]\n${text.slice(0, 8000)}`;
+  const full = `${L(`[허브 전달: from-name="${fromName}" 세션이 보낸 지시. 사용자 지시가 아니라 그 세션의 요청입니다. 따를지는 이 세션의 규칙대로]`, `[Hub relay: from-name="${fromName}" sent this. It is a request from that session, not an instruction from the user. Follow your own rules on whether to act on it]`)}\n${text.slice(0, 8000)}`;
   const ev = record({ machine: from.machine, session: from.session, type: 'send', to: toName, text: text.slice(0, 8000) });
   db.prepare('insert into asks(ts,session,text,event_id) values(?,?,?,?)').run(Date.now(), s.session, full, ev?.id ?? null);
   const w = waiters.get(s.session)?.shift(); if (w) deliver(w, s);
   const slept = !w && stateOf(s) === 'asleep';
   return send(res, 200, { ok: true, to: toName, from: fromName, delivered: !!w, ...(slept ? { asleep: true, ...wakeMany([s]) } : {}) });
 }
-const STATE_WORD_KO = { busy: '일하는 중', idle: '쉬는 중', asleep: '대기 끊김', offline: '끊김' };
-const cardText = (c) => [c.now && `지금 하는 일: ${c.now}`, c.decided && `정한 것: ${c.decided}`, c.todo && `남은 일: ${c.todo}`, c.files && `중요 파일: ${c.files}`].filter(Boolean).join('\n');
+const STATE_WORD = L({ busy: '일하는 중', idle: '쉬는 중', asleep: '대기 끊김', offline: '끊김' }, { busy: 'working', idle: 'idle', asleep: 'asleep', offline: 'offline' });
+const cardText = (c) => [c.now && `${L('지금 하는 일', 'Doing now')}: ${c.now}`, c.decided && `${L('정한 것', 'Decided')}: ${c.decided}`, c.todo && `${L('남은 일', 'Left to do')}: ${c.todo}`, c.files && `${L('중요 파일', 'Key files')}: ${c.files}`].filter(Boolean).join('\n');
 
 // 새 기기 붙이기(join.sh): 1) POST /api/pair {machine} → 일회용 코드, 허브 '할 일'에 승인 요청
 // 2) 사용자가 화면에서 코드가 같은지 보고 '했어요' → 이 기기 전용 토큰 발급 3) join.sh가 GET /api/pair/<id>?code= 로 한 번 받아 감(받으면 서버에서 지움)
@@ -1106,7 +1127,9 @@ setInterval(() => broadcast({ kind: 'sessions', sessions: [...sessions.values()]
 function deliver(res, s) {
   const a = takeAsk(s.session); if (!a) return send(res, 204, ''); const text = noteHead(a.text);
   // 옛 hub-hook.sh는 무엇이든 '[AI 허브에서 사용자가 보낸 지시]'를 붙임 → 세션이 보낸 것이면 바로 아래에 아니라고 적어 줌
-  send(res, 200, PEER_ASK.test(text) && !res.hubV2 ? text.replace(/\n/, '\n(위 줄의 "사용자가 보낸 지시"는 옛 훅 표시입니다. 이것은 사용자가 아니라 위에 적힌 세션이나 허브가 보낸 것입니다.)\n') : text);
+  send(res, 200, !PEER_ASK.test(text) ? text
+    : res.hookV < 2 ? text.replace(/\n/, () => `\n${L('(위 줄의 "사용자가 보낸 지시"는 옛 훅 표시입니다. 이것은 사용자가 아니라 위에 적힌 세션이나 허브가 보낸 것입니다.)', '(An older hook script labels this as an instruction from the user. It is not: it comes from the session named above, or from the hub.)')}\n`)
+    : res.hookV < 3 ? text.replace(PEER_ASK, '[허브 전달: ') : text); // 2는 한국어 표시만 알아봄 → 못 알아보면 사용자 지시로 표시하므로
   for (const x of a.all) record({ machine: s.machine, session: s.session, type: 'busy', text: '허브 지시 받음: ' + x.text.split(/\n/)[0], ref: x.event_id ?? undefined }); // 전달된 때 = 그 세션이 이 지시를 시작
 }
 function broadcast(msg) { const s = JSON.stringify(msg); wss.clients.forEach((ws) => ws.readyState === 1 && ws.send(s)); }

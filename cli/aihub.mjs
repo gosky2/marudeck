@@ -16,7 +16,7 @@ const CLAUDE = process.env.AIHUB_CLAUDE_BIN || 'claude';
 const STATE_DIR = path.join(ROOT, '.aihub');
 const HOOK_FILES = ['hub-hook.sh', 'hub-todo.sh', 'hub-file.sh', 'hub-task.sh', 'hub-ask.sh'];
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,39}$/u;
-const BASE_MARK = '## 공통 규칙 (모든 역할)'; // first heading of roles/_base.md, marks a CLAUDE.md written by aihub
+const BASE_MARK = /^## (Shared rules \(all roles\)|공통 규칙 \(모든 역할\))$/m; // first heading of _base.md, marks a CLAUDE.md written by aihub
 
 // ---------- small helpers ----------
 const out = (...a) => console.log(...a);
@@ -58,6 +58,7 @@ function config() {
   c.machine = process.env.AIHUB_MACHINE || c.machine || os.hostname().split('.')[0];
   c.workspace = expand(c.workspace || '~/aihub-sessions');
   c.rolesDir = path.resolve(ROOT, c.rolesDir || 'roles');
+  c.lang = env.HUB_LANG === 'ko' ? 'ko' : 'en'; // language of roles, first prompts and hook scripts
   return c;
 }
 const sessionsFile = () => path.join(STATE_DIR, 'sessions.json');
@@ -93,11 +94,21 @@ export function makeEnv(example, given = {}) {
     return l;
   }).join('\n');
 }
+// ko or en, from --lang or this computer's language
+const pickLang = (o) => (/^ko/i.test(typeof o === 'string' ? o : process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || Intl.DateTimeFormat().resolvedOptions().locale) ? 'ko' : 'en');
 function cmdInit(opt) {
+  if (opt.lang && !['ko', 'en'].includes(opt.lang)) die('--lang is en or ko');
   const env = envFile();
-  if (fs.existsSync(env) && !opt.force) out('.env already exists — kept (use --force to regenerate secrets)');
-  else {
-    const given = {};
+  if (fs.existsSync(env) && !opt.force) {
+    const text = fs.readFileSync(env, 'utf8'), had = parseEnv(text).HUB_LANG;
+    out('.env already exists — kept (use --force to regenerate secrets)');
+    if (!had || (opt.lang && opt.lang !== had)) { // installs from before HUB_LANG, or --lang
+      const line = `HUB_LANG=${pickLang(opt.lang)}`;
+      fs.writeFileSync(env, had ? text.replace(/^HUB_LANG=.*$/m, line) : `${text.replace(/\n*$/, '\n')}${line}\n`, { mode: 0o600 });
+      out(`set ${line} (language of what the hub writes to sessions; then: aihub stop, aihub start, aihub hook install)`);
+    }
+  } else {
+    const given = { HUB_LANG: pickLang(opt.lang) };
     if (opt.url) given.PUBLIC_URL = String(opt.url).replace(/\/$/, '');
     if (opt.port) given.PORT = String(opt.port);
     if (opt.port && !opt.url) given.PUBLIC_URL = `http://localhost:${opt.port}`;
@@ -204,7 +215,7 @@ function cmdHook(sub, opt) {
     if (!NAME_RE.test(machine)) die('machine name: letters, digits, space, _ . - (max 40)');
     fs.mkdirSync(CLAUDE_DIR, { recursive: true });
     for (const f of HOOK_FILES) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(CLAUDE_DIR, f));
-    fs.writeFileSync(path.join(CLAUDE_DIR, 'ai-hub.env'), `AI_HUB_TOKEN=${token}\nAI_HUB_MACHINE=${machine}\nAI_HUB_URL=${c.hubUrl}\n`, { mode: 0o600 });
+    fs.writeFileSync(path.join(CLAUDE_DIR, 'ai-hub.env'), `AI_HUB_TOKEN=${token}\nAI_HUB_MACHINE=${machine}\nAI_HUB_URL=${c.hubUrl}\nAI_HUB_LANG=${c.lang}\n`, { mode: 0o600 });
     const { settings, added } = mergeHooks(readJson(sf, {}));
     if (added && fs.existsSync(sf)) fs.copyFileSync(sf, sf + '.bak-ai-hub'); // an update must not replace the pre-hub backup
     writeJson(sf, settings);
@@ -222,17 +233,19 @@ function cmdHook(sub, opt) {
 }
 function cmdJoinCommand() {
   const c = config();
-  out('Run this in a terminal on the other machine (Git Bash on Windows), then approve the code in the hub "내 할 일" tab:');
+  out('Run this in a terminal on the other machine (Git Bash on Windows), then approve the code in the hub under To-do:');
   out(`  curl -fsSL ${c.hubUrl}/join.sh | sh -s -- "<machine-name>"`);
   if (/localhost|127\.0\.0\.1/.test(c.hubUrl)) out('note: the hub URL is localhost — set PUBLIC_URL in .env (and HOST=0.0.0.0 or a reverse proxy) so other machines can reach it');
 }
 
 // ---------- roles ----------
+// roles/<file>, or its translation in roles/<language>/ when the hub speaks that language
+const roleFile = (c, f) => { const t = path.join(c.rolesDir, c.lang, f); return fs.existsSync(t) ? t : path.join(c.rolesDir, f); };
 function roles() {
-  const dir = config().rolesDir;
+  const c = config(), dir = c.rolesDir;
   return fs.readdirSync(dir).filter((f) => f.endsWith('.md') && !f.startsWith('_')).sort().map((f) => {
-    const text = fs.readFileSync(path.join(dir, f), 'utf8');
-    return { name: f.slice(0, -3), title: (/^>\s*(.*)$/m.exec(text)?.[1] || '').trim(), file: path.join(dir, f) };
+    const file = roleFile(c, f), text = fs.readFileSync(file, 'utf8');
+    return { name: f.slice(0, -3), title: (/^>\s*(.*)$/m.exec(text)?.[1] || '').trim(), file };
   });
 }
 // roles/roles.json: { "<role>": { "model": "sonnet", "effort": "low" } } — defaults for session add/wake
@@ -250,14 +263,14 @@ function cmdRole(sub, pos, opt) {
   if (!sub || sub === 'list') { const rc = roleCfg(); for (const r of roles()) { const d = rc[r.name] || {}; out(`${r.name.padEnd(10)} ${(d.model || '-').padEnd(7)} ${(d.effort || '-').padEnd(7)} ${r.title}`); } return; }
   if (sub === 'show') {
     const r = roles().find((x) => x.name === pos[0]); if (!r) die(`no role "${pos[0]}" (aihub role list)`);
-    return out(renderRole(fs.readFileSync(path.join(c.rolesDir, '_base.md'), 'utf8'), fs.readFileSync(r.file, 'utf8'), { name: displayName(c.machine, '<name>'), machine: c.machine, role: r.name, hubUrl: c.hubUrl }));
+    return out(renderRole(fs.readFileSync(roleFile(c, '_base.md'), 'utf8'), fs.readFileSync(r.file, 'utf8'), { name: displayName(c.machine, '<name>'), machine: c.machine, role: r.name, hubUrl: c.hubUrl }));
   }
   if (sub === 'add') {
     const name = pos[0]; if (!name || !/^[a-z0-9][a-z0-9-]{0,30}$/.test(name)) die('usage: aihub role add <name> [--from <role>]   (name: a-z 0-9 -)');
     const f = path.join(c.rolesDir, `${name}.md`); if (fs.existsSync(f)) die(`role "${name}" exists: ${f}`);
-    const from = opt.from ? path.join(c.rolesDir, `${opt.from}.md`) : null;
+    const from = opt.from ? roleFile(c, `${opt.from}.md`) : null;
     if (from && !fs.existsSync(from)) die(`no role "${opt.from}"`);
-    fs.writeFileSync(f, from ? fs.readFileSync(from, 'utf8') : `# {{name}}\n\n> ${name}\n\n## 하는 일\n- \n\n## 하지 않는 일\n- \n`);
+    fs.writeFileSync(f, from ? fs.readFileSync(from, 'utf8') : `# {{name}}\n\n> ${name}\n\n${c.lang === 'ko' ? '## 하는 일\n- \n\n## 하지 않는 일' : '## What it does\n- \n\n## What it does not do'}\n- \n`);
     if (opt.model || opt.effort || opt.from) { const rc = roleCfg(), d = { ...(opt.from ? rc[opt.from] : {}) }; if (opt.model) d.model = String(opt.model); if (opt.effort) d.effort = String(opt.effort); rc[name] = d; writeJson(path.join(c.rolesDir, 'roles.json'), rc); }
     return out(`created ${f} — edit it, then: aihub session add <name> --role ${name}`);
   }
@@ -286,14 +299,14 @@ async function cmdSession(sub, pos, opt) {
     const dir = opt.dir ? expand(String(opt.dir)) : path.join(c.workspace, name);
     fs.mkdirSync(dir, { recursive: true });
     const md = path.join(dir, 'CLAUDE.md'), full = displayName(c.machine, name);
-    const text = renderRole(fs.readFileSync(path.join(c.rolesDir, '_base.md'), 'utf8'), fs.readFileSync(role.file, 'utf8'), { name: full, machine: c.machine, role: roleName, hubUrl: c.hubUrl });
+    const text = renderRole(fs.readFileSync(roleFile(c, '_base.md'), 'utf8'), fs.readFileSync(role.file, 'utf8'), { name: full, machine: c.machine, role: roleName, hubUrl: c.hubUrl });
     // only replace a CLAUDE.md that aihub wrote (it carries the shared-rules heading); never the user's own
-    if (fs.existsSync(md) && !fs.readFileSync(md, 'utf8').includes(BASE_MARK)) {
+    if (fs.existsSync(md) && !fs.readFileSync(md, 'utf8').match(BASE_MARK)) {
       fs.writeFileSync(path.join(dir, 'CLAUDE.aihub.md'), text);
       out(`kept your CLAUDE.md; the role went to ${path.join(dir, 'CLAUDE.aihub.md')} (add a line "@CLAUDE.aihub.md" to CLAUDE.md to use it)`);
     } else fs.writeFileSync(md, text);
     if (!hookInstalled()) out('warning: hub hooks are not installed on this machine, so the session will not show up in the hub (aihub hook install)');
-    const prompt = String(opt.prompt || `AI 허브 세션 "${full}"(역할: ${roleName})로 시작합니다. CLAUDE.md를 읽고 한 줄로 '준비됨'만 답하세요.`);
+    const prompt = String(opt.prompt || (c.lang === 'ko' ? `AI 허브 세션 "${full}"(역할: ${roleName})로 시작합니다. CLAUDE.md를 읽고 한 줄로 '준비됨'만 답하세요.` : `You are the AI Hub session "${full}" (role: ${roleName}). Read CLAUDE.md and answer with one line: Ready.`));
     const args = ['--bg', '-n', full, ...(opt.rc ? ['--remote-control', full] : []), ...roleDefaults(roleCfg(), roleName, opt), ...(c.claudeArgs || []), prompt];
     let r = spawnSync(CLAUDE, args, { cwd: dir, encoding: 'utf8' });
     // Claude Code asks once per folder whether you trust it. aihub does not answer that for you: it opens Claude there so you can.
@@ -337,7 +350,7 @@ async function cmdSession(sub, pos, opt) {
     const hs = a?.sessionId ? null : await hubSessions();
     const sid = a?.sessionId || s.sessionId || hs?.filter((x) => same(x.name, s.display)).sort((x, y) => y.last - x.last)[0]?.session;
     if (!sid) die('cannot find the Claude session id to resume — start it again with: aihub session add <name> --force');
-    const r = spawnSync(CLAUDE, ['--bg', '--resume', sid, ...roleDefaults(roleCfg(), s.role, opt), String(opt.prompt || '허브에서 다시 깨움. 한 줄로 \'준비됨\'만 답하세요.')], { cwd: s.dir, encoding: 'utf8' });
+    const r = spawnSync(CLAUDE, ['--bg', '--resume', sid, ...roleDefaults(roleCfg(), s.role, opt), String(opt.prompt || (c.lang === 'ko' ? '허브에서 다시 깨움. 한 줄로 \'준비됨\'만 답하세요.' : 'Woken from the hub. Answer with one line: Ready.'))], { cwd: s.dir, encoding: 'utf8' });
     if (r.error || r.status !== 0) die(`claude did not resume: ${(r.stderr || r.error?.message || '').trim().slice(0, 400)}`);
     s.bgId = bgIdOf(r.stdout) || s.bgId; s.sessionId = sid; writeJson(sessionsFile(), reg);
     return out(`woke "${s.display}"`);
@@ -349,7 +362,7 @@ async function cmdSession(sub, pos, opt) {
     const r = await hub('ask', { method: 'POST', body: JSON.stringify({ to: h.key, text }) });
     return out(r.waiting ? 'queued — the session picks it up when it is free' : 'delivered');
   }
-  if (sub === 'refresh') { // same as the hub's '정리하고 새로 시작': the session updates its card and hands off with hub-task.sh handoff
+  if (sub === 'refresh') { // same as 'Wrap up & restart' on the page: the session updates its card and hands off with hub-task.sh handoff
     const s = find(pos[0]);
     const h = (await hub('state')).sessions.filter((x) => same(x.name, s.display) && x.state !== 'offline').sort((a, b) => b.last - a.last)[0];
     if (!h) die(`"${s.display}" is not connected to the hub (aihub session wake ${pos[0]})`);
@@ -438,7 +451,7 @@ async function cmdDoctor() {
 const HELP = `aihub — AI Hub for Claude Code sessions
 
 setup
-  aihub init [--machine NAME] [--url URL] [--port N] [--force]   create .env (random secrets) and aihub.config.json
+  aihub init [--machine NAME] [--url URL] [--port N] [--lang en|ko] [--force]   create .env (random secrets) and aihub.config.json
   aihub start [--docker|--fg]      start the hub (background node process, or docker compose)
   aihub stop [--docker]            stop it
   aihub status                     hub, machine, hooks, session count

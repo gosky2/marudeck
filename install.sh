@@ -20,7 +20,7 @@ main() { # wrapped in a function so a half-downloaded script does nothing
   mkdir -p "$BIN"
   printf '#!/bin/sh\nexec node "%s/cli/aihub.mjs" "$@"\n' "$DIR" > "$BIN/aihub"; chmod +x "$BIN/aihub"
   hub() { "$BIN/aihub" "$@"; }
-  [ -f "$DIR/.env" ] || hub init ${AIHUB_PORT:+--port "$AIHUB_PORT"}
+  if [ -f "$DIR/.env" ]; then hub init >/dev/null; else hub init ${AIHUB_PORT:+--port "$AIHUB_PORT"}; fi # on updates: only adds settings that are new
   hub stop >/dev/null; hub start; hub hook install
   echo; hub doctor || true
   case ":$PATH:" in *":$BIN:"*) ;; *) echo; echo "Add this to your shell profile so that \`aihub\` works: export PATH=\"$BIN:\$PATH\"" ;; esac

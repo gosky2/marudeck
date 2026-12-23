@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-todos-')), PORT = 20000 + Math.floor(Math.random() * 2e4), U = `http://127.0.0.1:${PORT}`;
-const srv = spawn(process.execPath, ['--no-warnings', 'server/index.mjs'], { env: { ...process.env, PORT, DB_PATH: `${dir}/hub.db`, FILES_DIR: `${dir}/files`, VIEW_PASSWORD: 'test-pw', EVENT_TOKEN: 'test-token', COOKIE_SECRET: 'test-secret', LATE_TICK_MS: 200, GRACE_MS: 1, POLL_MS: 1, BOOT_MS: 1 }, stdio: ['ignore', 'ignore', 'inherit'] });
+const srv = spawn(process.execPath, ['--no-warnings', 'server/index.mjs'], { env: { ...process.env, PORT, DB_PATH: `${dir}/hub.db`, FILES_DIR: `${dir}/files`, VIEW_PASSWORD: 'test-pw', EVENT_TOKEN: 'test-token', COOKIE_SECRET: 'test-secret', HUB_LANG: 'ko', LATE_TICK_MS: 200, GRACE_MS: 1, POLL_MS: 1, BOOT_MS: 1 }, stdio: ['ignore', 'ignore', 'inherit'] });
 const T = { authorization: 'Bearer test-token', 'x-hub-machine': 'box', 'x-hub-session': 'sess-1' }, call = async (p, h, body) => { const r = await fetch(U + p, { method: body === undefined ? 'GET' : 'POST', headers: h, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(5e3) }); return { s: r.status, d: await r.json().catch(() => ({})), h: r.headers }; };
 try {
   for (let i = 0; i < 50; i++) { try { await fetch(U + '/api/todos'); break; } catch { await new Promise((f) => setTimeout(f, 100)); } }

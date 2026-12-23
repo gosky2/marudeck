@@ -569,7 +569,7 @@ const initial = (n) => (n || "?").replace(/^\[[^\]]*\]\s*/, "").slice(0, 2); // 
 // 시스템 태그 지우기(서버 stripSys와 같음, 0.1.5 전에 저장된 글용)
 const SYS = '(?:task-notification|system-reminder|local-command-[\\w-]+|command-[\\w-]+)';
 const stripSys = (t) => String(t || '').replace(new RegExp(`<(${SYS})\\b[^>]*>[\\s\\S]*?</\\1>`, 'g'), '').replace(new RegExp(`</?${SYS}\\b[^>]*>`, 'g'), '').trim();
-const HUB_ASK = /\[AI 허브에서 사용자가 보낸 지시\]/;
+const HUB_ASK = /\[(AI 허브에서 사용자가 보낸 지시|Instruction from the user via AI Hub)\]/;
 // 작은 마크다운: 먼저 전부 이스케이프하고 나서 굵게·코드·코드 블록·목록·제목·표·링크(http/https만)만 태그로 바꿈
 function inline(s) {
   const codes = [];
@@ -581,11 +581,11 @@ function inline(s) {
 }
 // 메시지의 `프로젝트/…/x.md` 같은 코드 글자가 파일 서버 경로면 누르면 그 파일(폴더면 파일 탭의 그 폴더)로 감.
 // 파일 서버 맨 위 폴더 이름으로 판단(저장소 경로 web/app.js·/root/… 같은 건 안 걸리게)
-let topDirs = new Set(['첨부']);
+let topDirs = new Set(['첨부', 'Attachments']);
 const isHubPath = (t) => !/[\s<>"'`]|:\/\//.test(t) && t.includes('/') && !/^[/~.]/.test(t) && topDirs.has(t.split('/')[0]);
 async function loadTopDirs() {
   const r = await fetch(`${BASE}api/files?prefix=`, { credentials: 'same-origin' }).catch(() => null); if (!r?.ok) return;
-  const n = new Set(['첨부', ...(await r.json()).files.map((f) => f.path.split('/')[0]).filter((x, i, a) => a.length && x)]);
+  const n = new Set(['첨부', 'Attachments', ...(await r.json()).files.map((f) => f.path.split('/')[0]).filter((x, i, a) => a.length && x)]);
   if ([...n].some((x) => !topDirs.has(x))) { topDirs = n; chatCount = -1; renderChat(); } else topDirs = n;
 }
 function openPath(p) {
@@ -664,7 +664,7 @@ function renderChat() {
     const pr = pair(e); return !!pr && pr.includes(V);
   };
   const dups = dupIds();
-  const list = events.filter((e) => isChat(e) && e.text && !dups.has(e.id) && mineView(e) && !(e.type === 'file' && String(e.to || '').startsWith('첨부/')) && !(e.type === 'prompt' && (HUB_ASK.test(e.text) || !stripSys(e.text)))).slice(-300), box = $('chatList');
+  const list = events.filter((e) => isChat(e) && e.text && !dups.has(e.id) && mineView(e) && !(e.type === 'file' && /^(첨부|Attachments)\//.test(e.to || '')) && !(e.type === 'prompt' && (HUB_ASK.test(e.text) || !stripSys(e.text)))).slice(-300), box = $('chatList');
   // 다시 그릴지: 개수만 보면 300개(slice)가 꽉 찬 뒤엔 늘 같아서 새 말풍선이 안 그려졌음 → 마지막 이벤트 id까지 봄(+ 보는 에이전트)
   const sig = `${V}:${list.length}:${list[list.length - 1]?.id ?? 0}`;
   if (sig === chatCount) return;
@@ -748,10 +748,10 @@ function preview(t) {
   return { text: head, more: code || cut, code };
 }
 // 메시지 끝의 "[첨부] 경로 (크기)" 줄을 떼어 이미지는 작은 미리보기, 그 밖은 이름·크기로(누르면 크게 보기 창)
-const ATT_RE = /^\[첨부\] (첨부\/[^\n]+?) \(([^)\n]+)\)$/;
+const ATT_RE = /^\[(?:첨부|Attachment)\] ((?:첨부|Attachments)\/[^\n]+?) \(([^)\n]+)\)$/;
 function splitAtt(t) {
   const atts = [], body = String(t || '').split('\n').filter((l) => { const m = ATT_RE.exec(l.trim()); if (m) atts.push({ path: m[1], size: m[2] }); return !m; }).join('\n').trim();
-  return { body: body === '(첨부만 보냄)' ? '' : body, atts };
+  return { body: /^\((첨부만 보냄|attachments only)\)$/.test(body) ? '' : body, atts };
 }
 const attName = (p) => p.split('/').pop().replace(/^[a-z0-9]{4}-/, '');
 const attHtml = (atts) => (atts.length ? `<span class="atts">${atts.map((a) => (kindOf(a.path) === 'image'
@@ -966,12 +966,12 @@ $('ask').onsubmit = async (e) => {
     const day = new Date().toLocaleDateString('sv-SE'), lines = [];
     try {
       for (const [i, a] of attach.entries()) {
-        const p = `첨부/${day}/${Math.random().toString(36).slice(2, 6)}-${a.file.name.replace(/[\\/]/g, '_')}`;
+        const p = T`첨부/${day}/${Math.random().toString(36).slice(2, 6)}-${a.file.name.replace(/[\\/]/g, '_')}`;
         await putFile(p, a.file, (v) => ($('askNote').textContent = T`첨부 올리는 중 ${i + 1}/${attach.length} · ${v}%`));
-        lines.push(`[첨부] ${p} (${size(a.file.size)})`);
+        lines.push(T`[첨부] ${p} (${size(a.file.size)})`);
       }
     } catch (err) { btn.disabled = false; const a = attach[lines.length]; if (a) a.err = T`못 올림: ${err.message}`; renderAttach(); return; }
-    text = `${text || '(첨부만 보냄)'}\n\n${lines.join('\n')}`;
+    text = `${text || T('(첨부만 보냄)')}\n\n${lines.join('\n')}`;
   }
   const use = toolsIn(text); if (use.length) text = `${use.map(toolBlock).join('\n\n')}\n\n---\n${text}`; // 고른 도구·@도구 → 지시 앞에
   const r = await api('ask', { method: 'POST', body: JSON.stringify({ to: askTo, text }) }).catch(() => null);
@@ -1372,7 +1372,7 @@ $('todoList').onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target.matches(
 // ---- 진행: 누가 어떤 일을 하는지 한눈에(요청 하나 = 한 줄). 이미 있는 요청·답 짝(ref)을 씀 ----
 // 요청 = 나 → 세션(허브 지시 ask) 또는 세션 → 세션(SendMessage). 받아 감 = ask는 'busy ref=요청', send는 받는 쪽 receive(ref=요청)
 // 끝남 = 받는 쪽이 그 요청(ask id 또는 receive id)에 붙인 답(reply)이나 보고(send). 보고(요청한 쪽으로 돌아가는 send)는 새 줄로 안 셈
-const JOB_SKIP = /^\s*\[허브 (PM )?깨우기\]/;
+const JOB_SKIP = /^\s*\[(허브 (PM )?깨우기|Hub (PM )?wake)\]/;
 function buildJobs() {
   const byId = new Map(events.map((e) => [e.id, e])), started = new Map(), doneBy = new Map(), rcv = new Map();
   for (const e of events) {
@@ -1489,7 +1489,7 @@ function renderFollow(id) {
   $('mvFollow').innerHTML = j.upList.map((u) => {
     const st = u.ans ? ['ok', T`답함 ${clock(u.ans.ts)}`] : u.got ? ['got', T`받음 ${clock(u.got)} · 답 기다리는 중`] : ['wait', sessions.get(j.to)?.state === 'asleep' ? T('아직 안 받아 감 · 깨우는 중') : T('받음 확인 중…')];
     const ans = u.ans ? `<div class="fu-ans"><b>${esc(nameOf(j.to))}</b>${md(u.ans.text || '')}</div>` : '';
-    return `<li><time>${clock(u.ev.ts)} <span class="fu-st ${st[0]}">${st[1]}</span></time>${md(u.ev.text.replace(/^\[추가 요청:[^\]]*\]\s*/, ''))}${ans}</li>`;
+    return `<li><time>${clock(u.ev.ts)} <span class="fu-st ${st[0]}">${st[1]}</span></time>${md(u.ev.text.replace(/^\[(추가 요청|Follow-up):[^\]]*\]\s*/, ''))}${ans}</li>`;
   }).join('');
 }
 let mvAtt = [];
@@ -1504,13 +1504,13 @@ async function sendFollow(body) {
     if (mvAtt.length) {
       const day = new Date().toLocaleDateString('sv-SE'), lines = [];
       for (const [i, file] of mvAtt.entries()) {
-        const p = `첨부/${day}/${Math.random().toString(36).slice(2, 6)}-${file.name.replace(/[\\/]/g, '_')}`;
+        const p = T`첨부/${day}/${Math.random().toString(36).slice(2, 6)}-${file.name.replace(/[\\/]/g, '_')}`;
         await putFile(p, file, (v) => (note.textContent = T`첨부 올리는 중 ${i + 1}/${mvAtt.length} · ${v}%`));
-        lines.push(`[첨부] ${p} (${size(file.size)})`);
+        lines.push(T`[첨부] ${p} (${size(file.size)})`);
       }
-      text = `${text || '(첨부만 보냄)'}\n\n${lines.join('\n')}`;
+      text = `${text || T('(첨부만 보냄)')}\n\n${lines.join('\n')}`;
     }
-    const r = await api('ask', { method: 'POST', body: JSON.stringify({ to, ref: id, text: `[추가 요청: ${f.dataset.sum}] ${text}` }) });
+    const r = await api('ask', { method: 'POST', body: JSON.stringify({ to, ref: id, text: T`[추가 요청: ${f.dataset.sum}] ${text}` }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(S(d.error) || T('보내지 못했습니다'));
     note.textContent = d.asleep ? T('보냈어요. 대기가 끊긴 세션이라 PM에게 깨우기를 부탁했어요.') : d.waiting ? T('보냈어요 — 받음 확인 중(지금 하던 걸 끝내면 받아요)') : T('보냈어요 — 바로 받아 갔어요'); // 그 뒤 받음·답함은 위 목록에
@@ -1659,7 +1659,7 @@ function protoParts(m) {
   if (op === 'task') {
     const [to, ...f] = m[3].replace(/^\s*(→|->)\s*/, '').split('|'), rest = f.join('|').trim();
     const lab = [T('우선'), T('목표'), T('완료 조건'), T('보고')];
-    return { op, to: to.trim(), rows: (rest ? rest.split(/\s+\/\s+/) : []).map((x, i) => [lab[i] || T('메모'), x.replace(/^우선\s*[:：]\s*/, '').trim()]) };
+    return { op, to: to.trim(), rows: (rest ? rest.split(/\s+\/\s+/) : []).map((x, i) => [lab[i] || T('메모'), x.replace(/^(우선|priority)\s*[:：]\s*/i, '').trim()]) };
   }
   const f = m[3].replace(/^\s*\|\s*/, '').split(/\s*\|\s*/);
   return { op, rows: [[op === 'ask' ? T('질문') : T('결과'), f[0]], [T('위치'), f[1]], [T('남은 것'), f[2]]].filter((r) => r[1]) };
