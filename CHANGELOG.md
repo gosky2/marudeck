@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.2] - unreleased
+## [0.1.2] - 2026-12-23
 
 ### Renamed
 - AI Hub is now **MaruDeck** (maru: the wooden floor where everyone gathers in a Korean house; deck: where a ship is run from). The command is `marudeck` and the repository is `gosky2/marudeck`; the old address redirects.
